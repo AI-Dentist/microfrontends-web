@@ -12,7 +12,7 @@ export interface AuthSession {
   login(returnPath?: string): Promise<void>;
   callback(href: string): Promise<string>;
   refresh(): Promise<void>;
-  logout(): Promise<void>;
+  logout(): Promise<boolean>;
 }
 export function createAuthSession(options: {
   oidc?: OidcConfigV1;

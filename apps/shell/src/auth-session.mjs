@@ -145,7 +145,9 @@ export function createAuthSession({ oidc: input, pageUrl = globalThis.location?.
       href.searchParams.set('post_logout_redirect_uri', oidc.postLogoutRedirectUri);
       if (idToken) href.searchParams.set('id_token_hint', idToken);
       navigate(href.href);
+      return true;
     }
+    return false;
   }
   return Object.freeze({ login, callback, refresh, logout,
     snapshot() { fresh(); return state(); },

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto as crypto } from 'node:crypto';
 import { createAuthSession } from '../src/auth-session.mjs';
+import { createAuthRouting } from '../src/auth-routing.mjs';
 
 const key = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
 const jwk = { ...await crypto.subtle.exportKey('jwk', key.publicKey), kid: 'test', alg: 'RS256', use: 'sig' };
@@ -35,9 +36,10 @@ function fixture(options = {}) {
     if (href === metadata.token_endpoint) { tokenCalls++; return { ok: true, json: async () => f.tokenResponse ? f.tokenResponse() : f.tokens() }; }
     throw Error('Unexpected protocol URL');
   };
-  f.session = createAuthSession({ oidc: options.unconfigured ? undefined : oidc, pageUrl: 'https://shell.example/', storage, history: { replaceState: (_, __, href) => history.push(href) }, crypto, fetch, now: f.now,
-    navigate: href => { navigations.push(href); const u = new URL(href); if (u.pathname === '/auth') transaction = JSON.parse([...stored.values()][0]); },
+  f.newSession = () => createAuthSession({ oidc: options.unconfigured ? undefined : oidc, pageUrl: 'https://shell.example/', storage, history: { replaceState: (_, __, href) => history.push(href) }, crypto, fetch, now: f.now,
+    navigate: href => { navigations.push(href); const u = new URL(href); if (options.failLogout && u.pathname === '/logout') throw Error('Navigation unavailable'); if (u.pathname === '/auth') transaction = JSON.parse([...stored.values()][0]); },
     setTimer: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms }); return id; }, clearTimer: id => timers.delete(id), timeoutMs: 5000 });
+  f.session = f.newSession();
   f.login = async () => { await f.session.login('/clinical?tab=1'); return new URL(navigations.at(-1)); };
   f.callback = (extra = '') => f.session.callback(`${oidc.redirectUri}?code=synthetic-code&state=${transaction.state}${extra}`);
   f.authenticated = async () => { await f.login(); await f.callback(); };
@@ -215,6 +217,116 @@ test('storage removal failure cannot keep UI grants alive on logout', async () =
   assert.equal(f.session.getAccessToken(), null);
   assert.equal(states.at(-1), 'unauthenticated');
   assert.equal(f.session.snapshot().subject, null);
+});
+test('protected reload initiates one PKCE authorization and valid callback restores the original route', async () => {
+  const f = fixture(); const destinations = [];
+  await f.authenticated();
+  assert.equal(f.session.snapshot().status, 'authenticated');
+  assert.equal(f.stored.size, 0);
+  f.session = f.newSession(); f.navigations.length = 0;
+  const options = { session: f.session, storage: f.storage, navigate: async path => destinations.push(path) };
+  const routing = createAuthRouting(options);
+  assert.equal(f.session.getAccessToken(), null);
+  assert.equal(await routing.protectedRoute('/clinical?tab=1'), false);
+  assert.equal(f.navigations.length, 1);
+  const authorization = new URL(f.navigations[0]);
+  assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256');
+  assert.equal(authorization.searchParams.has('prompt'), false);
+  assert.equal(authorization.searchParams.has('max_age'), false);
+  assert.equal(await routing.protectedRoute('/clinical?tab=1'), '/login');
+  assert.equal(f.navigations.length, 1);
+  f.session = f.newSession();
+  const callbackRouting = createAuthRouting({ ...options, session: f.session });
+  await callbackRouting.callback(`${oidc.redirectUri}?code=synthetic-code&state=${f.tx.state}`);
+  assert.deepEqual(destinations, ['/clinical?tab=1']);
+  assert.equal(f.session.snapshot().status, 'authenticated');
+  assert.equal(f.stored.size, 0);
+  assert.equal(await callbackRouting.protectedRoute('/clinical'), true);
+});
+test('cancelled callback and failed discovery stop at login without another authorization', async () => {
+  const f = fixture(); const destinations = [];
+  const routing = createAuthRouting({ session: f.session, storage: f.storage, navigate: async path => destinations.push(path) });
+  await routing.protectedRoute('/erp');
+  await routing.callback(`${oidc.redirectUri}?error=access_denied&state=${f.tx.state}`);
+  assert.deepEqual(destinations, ['/login']); assert.equal(f.tokenCalls, 0);
+  assert.equal(await routing.protectedRoute('/erp'), '/login'); assert.equal(f.navigations.length, 1);
+  const bad = fixture({ metadata: { ...metadata, jwks_uri: 'https://evil.example/jwks' } });
+  const failed = createAuthRouting({ session: bad.session, storage: bad.storage, navigate: async () => {} });
+  assert.equal(await failed.protectedRoute('/erp'), '/login');
+  assert.equal(await failed.protectedRoute('/erp'), '/login'); assert.equal(bad.navigations.length, 0);
+});
+test('logout suppresses automatic restoration across reload; explicit sign in remains available', async () => {
+  const f = fixture(); const destinations = [];
+  const options = { session: f.session, storage: f.storage, navigate: async path => destinations.push(path) };
+  const routing = createAuthRouting(options);
+  await f.authenticated(); await routing.logout();
+  const count = f.navigations.length;
+  const reloaded = createAuthRouting(options);
+  assert.equal(await reloaded.protectedRoute('/erp'), '/login'); assert.equal(f.navigations.length, count);
+  await reloaded.login(); assert.equal(f.navigations.length, count + 1);
+  await reloaded.callback(`${oidc.redirectUri}?code=synthetic-code&state=${f.tx.state}`);
+  assert.equal(destinations.at(-1), '/'); assert.equal(f.session.snapshot().status, 'authenticated');
+});
+test('S8 independent: marker write failure must not skip federated Sign out', async () => {
+  const f = fixture(); await f.authenticated(); f.navigations.length = 0;
+  const set = f.storage.setItem;
+  f.storage.setItem = (k, v) => { if (k === 'platform.oidc.signed-out.v1') throw Error('Transient denial'); return set(k, v); };
+  const r = createAuthRouting({ session: f.session, storage: f.storage, navigate: async () => {} });
+  await r.logout().catch(() => {});
+  assert.equal(f.session.getAccessToken(), null);
+  assert.deepEqual(f.navigations.map(h => new URL(h).origin + new URL(h).pathname), [metadata.end_session_endpoint]);
+});
+test('when IdP logout cannot start, transient marker failure falls back to a local suppression URL', async () => {
+  const f = fixture({ failLogout: true }); await f.authenticated();
+  const originalSet = f.storage.setItem, destinations = [];
+  f.storage.setItem = (key, value) => {
+    if (key === 'platform.oidc.signed-out.v1') throw Error('Transient denial');
+    originalSet(key, value);
+  };
+  const options = { session: f.session, storage: f.storage, navigate: async path => destinations.push(path) };
+  const routing = createAuthRouting(options);
+  await routing.logout().catch(() => {});
+  assert.equal(f.session.getAccessToken(), null);
+  assert.equal(destinations.at(-1), '/login?signed_out=1');
+  const count = f.navigations.length;
+  f.storage.setItem = originalSet;
+  f.session = f.newSession();
+  const next = createAuthRouting({ ...options, session: f.session, pageUrl: 'https://shell.example' + destinations.at(-1) });
+  assert.equal(await next.protectedRoute('/erp'), '/login');
+  assert.equal(f.navigations.length, count);
+  f.session = f.newSession();
+  const later = createAuthRouting({ ...options, session: f.session, pageUrl: 'https://shell.example/erp' });
+  assert.equal(await later.protectedRoute('/erp'), '/login');
+  await later.login(); assert.equal(f.navigations.length, count + 1);
+  await later.callback(`${oidc.redirectUri}?code=synthetic-code&state=${f.tx.state}`);
+  assert.equal(destinations.at(-1), '/'); assert.equal(f.session.snapshot().status, 'authenticated');
+});
+test('storage rejecting the sign-out marker cannot trigger automatic SSO', async () => {
+  const f = fixture(); await f.authenticated();
+  const normalSet = f.storage.setItem;
+  f.storage.setItem = (key, value) => {
+    if (key === 'platform.oidc.signed-out.v1') throw Error('Marker denied');
+    normalSet(key, value);
+  };
+  const options = { session: f.session, storage: f.storage, navigate: async () => {} };
+  const routing = createAuthRouting(options);
+  await routing.logout().catch(() => {});
+  const count = f.navigations.length;
+  f.session = f.newSession();
+  const reloaded = createAuthRouting({ ...options, session: f.session });
+  assert.equal(await reloaded.protectedRoute('/erp'), '/login');
+  assert.equal(f.navigations.length, count);
+  assert.equal(f.session.getAccessToken(), null);
+  assert.equal(f.stored.size, 0);
+  f.storage.setItem = normalSet;
+});
+test('unsafe automatic targets do not navigate or create a transaction', async () => {
+  for (const target of ['//evil.example', 'https://evil.example', '/\\\\evil', '/auth/callback?code=x']) {
+    const f = fixture();
+    const routing = createAuthRouting({ session: f.session, storage: f.storage, navigate: async () => {} });
+    assert.equal(await routing.protectedRoute(target), '/login');
+    assert.equal(f.navigations.length, 0); assert.equal(f.stored.size, 0);
+  }
 });
 test('bounded refresh clears grants and aborts even if network ignores cancellation', async () => {
   const f = fixture(); await f.authenticated(); const wait = deferred(); f.tokenResponse = () => wait.promise;

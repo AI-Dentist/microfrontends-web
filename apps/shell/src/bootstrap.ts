@@ -54,8 +54,10 @@ class Callback {
 ` })
 class AuthenticatedWorkspace { readonly auth = inject(AuthService); }
 const authenticated = () => {
-  const auth = inject(AuthService);
-  return auth.session.getAccessToken() !== null || inject(Router).createUrlTree(['/login']);
+  const auth = inject(AuthService), router = inject(Router);
+  const target = router.getCurrentNavigation()?.extractedUrl.toString() ?? router.url;
+  return auth.routing.protectedRoute(target).then(result =>
+    typeof result === 'string' ? router.parseUrl(result) : result);
 };
 /** Builds a fresh route tree; a new login needs new lazy ERP injectors and a new host lease. */
 const ROUTE_FACTORY = new InjectionToken<() => Routes>('platform route factory');

@@ -30,21 +30,32 @@ T8 owns real deployment alignment, not this example.
 
 ## User flow
 
-1. Open `/login` and choose **Sign in**. Unconfigured shells explain why applications
-   are unavailable. All three remote route trees require an authenticated session.
+1. Opening or reloading a protected application without an in-memory session starts
+   one PKCE authorization attempt and retains the safe same-origin path and query.
+   An existing IdP session may restore access; an expired IdP session may prompt for
+   credentials. The shell does not force a fresh IdP login. `/login` still offers
+   **Sign in**; unconfigured shells explain why applications are unavailable.
 2. Keycloak returns to `/auth/callback`. The shell consumes the one-use transaction,
    removes callback credentials from history on success or failure, exchanges the
    code, validates discovery/JWKS and both signed tokens, then opens the return path.
-   Errors show a generic retry message without printing protocol material.
+   Errors or cancellation return to `/login` with a generic retry message, without
+   retry loops or printing protocol material. Unsafe return paths are rejected.
 3. **Sign out** clears local grants and remote ownership first, then navigates to
    the discovered `end_session_endpoint` using `id_token_hint`, `client_id` and
    `post_logout_redirect_uri`. It never uses deprecated `redirect_uri` for logout.
+   A non-secret tab-local sign-out marker suppresses automatic restoration until the
+   user explicitly signs in again. Logout still attempts the IdP end-session
+   endpoint if marker storage fails. If that navigation cannot be initiated and
+   the marker is unavailable, local logout opens `/login?signed_out=1`; the fixed
+   flag only suppresses restoration and is saved when storage recovers. Until then,
+   leaving that address in a new document without writable storage cannot preserve
+   intent. An unverified IdP logout may leave its session active.
 
 ## Security and lifecycle
 
 | Boundary | Policy |
 |---|---|
-| Persistence | Only `platform.oidc.pkce.v1` in sessionStorage: verifier, state, nonce, return path and expiry, at most five minutes. Consumed once, including rejected callbacks. No tokens in either browser storage or logs. |
+| Persistence | `platform.oidc.pkce.v1` in sessionStorage holds verifier, state, return path, nonce and expiry, at most five minutes; consumed once, including rejected callbacks. A separate non-secret `platform.oidc.signed-out.v1` marker suppresses automatic restoration after logout until manual sign-in. No tokens in either browser storage or logs. |
 | Endpoint trust | Exact configured issuer; discovery endpoints and JWKS must share its origin. Fetch redirects are rejected and cookies omitted. Header `jku`, `x5u`, embedded keys/certificates and critical/alternative encodings are rejected, never fetched. |
 | Signing | Native WebCrypto RSASSA-PKCS1-v1_5 / SHA-256, RSA >=2048 bits, unique matching kid and signature-use/algorithm-compatible JWK. No unsigned, HMAC or decode-only trust. JWKS is fetched for each exchange to observe issuer rotation. |
 | Claims | Exact issuer; nonempty opaque subject; integer expiry strictly after now (no expiry leeway); issued-at, optional not-before and optional ID auth_time may lead the browser clock by at most 60 seconds (inclusive); larger leads are rejected. ID audience includes client, multi-audience requires matching azp; any ID azp must match. Access audience includes **every** configured resource (extra audiences are allowed), and access azp equals client. Subjects must agree. Initial ID nonce must match; access nonce is not required. |
