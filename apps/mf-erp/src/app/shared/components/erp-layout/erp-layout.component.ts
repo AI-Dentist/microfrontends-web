@@ -13,10 +13,10 @@ export interface ErpNavItem {
 
 // Relative links so they work both standalone (/erp/...) and inside the shell.
 export const ERP_NAV_ITEMS: ErpNavItem[] = [
-  { path: 'dashboard', label: 'Dashboard' },
+  { path: 'dashboard', label: 'Resumen' },
   { path: 'kpis', label: 'KPIs' },
   { path: 'billing', label: 'Cobros' },
-  { path: 'agent-console', label: 'Agente ERP' },
+  { path: 'agent-console', label: 'Agente y reportes' },
   { path: 'catalogs', label: 'Catálogos' },
 ];
 
@@ -29,24 +29,24 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
   encapsulation: ViewEncapsulation.None,
   styleUrl: '../../../erp-styles.css',
   template: `
-    <div class="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div class="ws-erp flex min-h-screen flex-col">
       <header><erp-network-ai-status-bar /></header>
       <div class="flex flex-1 flex-col md:flex-row">
-      <aside class="w-full shrink-0 border-b border-slate-200 bg-white p-4 md:w-52 md:border-r md:border-b-0" aria-label="Navegación ERP">
-        <span class="mb-4 block text-lg font-semibold text-teal-700">Dental ERP</span>
-        <nav class="flex flex-wrap gap-1 text-sm md:flex-col">
-          @for (item of navItems; track item.path) {
-            <a
-              [routerLink]="item.path"
-              routerLinkActive="bg-teal-50 text-teal-700"
-              class="rounded-md px-3 py-1.5 font-medium text-slate-600 hover:bg-slate-100"
-            >
-              {{ item.label }}
-            </a>
-          }
-        </nav>
-      </aside>
-      <main class="mx-auto w-full min-w-0 max-w-7xl flex-1 p-4 md:p-6">
+      @if (!hosted) {
+        <!-- Standalone only: inside the Shell the workspace sidebar already links every ERP page. -->
+        <aside class="ws-sidebar flex w-full shrink-0 flex-col gap-6 p-4 md:w-62 md:py-6" aria-label="Navegación ERP">
+          <span class="flex items-center gap-3 px-2 text-lg font-semibold">
+            <span class="ws-brand-mark grid size-10 place-items-center" aria-hidden="true">✚</span>Clínica dental
+          </span>
+          <nav class="flex flex-wrap gap-1.5 text-sm md:flex-col">
+            @for (item of navItems; track item.path) {
+              <a [routerLink]="item.path" routerLinkActive="ws-active" ariaCurrentWhenActive="page"
+                class="flex min-h-11 items-center rounded-[10px] px-3 font-medium">{{ item.label }}</a>
+            }
+          </nav>
+        </aside>
+      }
+      <main class="mx-auto w-full min-w-0 max-w-[1200px] flex-1 px-4 py-5 md:px-5 md:py-6">
         <router-outlet />
       </main>
       </div>
@@ -60,6 +60,7 @@ export class ErpLayout implements OnInit {
   // Instantiated here so the outbox starts listening for reconnection as soon as the ERP opens.
   private readonly offlineSync = inject(OfflineSyncService);
   protected readonly navItems = ERP_NAV_ITEMS;
+  protected readonly hosted = this.runtime.hosted;
 
   ngOnInit(): void {
     // Hosted scopes stay online-only and never start the local model (worker + external download).

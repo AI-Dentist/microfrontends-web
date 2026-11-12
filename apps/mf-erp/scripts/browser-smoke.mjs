@@ -211,7 +211,7 @@ try {
   assert.equal(calls.filter(call => call.name === 'VerificarPagoQrPagoFacil').length, 2);
   await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
   console.log('PASS FIXTURE ONLY active QR pending/confirmed receipt and /1000 notice; no real provider payment');
-  await page.getByRole('link', { name: 'Agente ERP', exact: true }).click();
+  await page.getByRole('link', { name: 'Agente y reportes', exact: true }).click();
   await page.getByRole('textbox', { name: 'Instrucción para el agente' }).fill('Ingresos por método');
   await page.getByRole('button', { name: 'Enviar instrucción', exact: true }).click();
   await visible(page.getByRole('article').getByText('FIXTURE: ingresos por método de pago', { exact: true }));

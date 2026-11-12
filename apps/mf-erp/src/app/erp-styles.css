@@ -2,3 +2,52 @@
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities);
 @source '../';
+@import '../workspace-tokens.css';
+
+/* Workspace layer (design/erp-workspace): scoped to the ERP root so the host shell is untouched.
+   Tailwind's teal scale is remapped to the approved sky action palette, so existing utilities
+   in every ERP page adopt the prototype colors without per-template churn. */
+.ws-erp {
+  --color-teal-50: #f0f9ff; --color-teal-100: #e0f2fe; --color-teal-200: #bae6fd; --color-teal-300: #7dd3fc;
+  --color-teal-400: #38bdf8; --color-teal-500: #0284c7; --color-teal-600: #0369a1; --color-teal-700: #075985;
+  --color-teal-800: #0c4a6e; --color-teal-900: #082f49;
+  /* Tailwind radius/shadow/font scale mapped to the prototype: 10px controls, 16px cards. */
+  --radius-md: var(--ws-radius); --radius-lg: var(--ws-radius-lg); --radius-xl: var(--ws-radius-lg);
+  --shadow-sm: var(--ws-shadow-card);
+  --font-sans: var(--ws-font);
+  font: 16px/1.45 var(--ws-font);
+  color: var(--ws-ink);
+  background: var(--ws-app);
+  color-scheme: light;
+}
+.ws-erp :focus-visible { outline: 3px solid var(--ws-focus); outline-offset: 3px; }
+/* Unlayered on purpose: beats the layered utilities so every page heading follows the prototype. */
+.ws-erp main h1 { font-size: 24px; line-height: 1.18; letter-spacing: -.24px; font-weight: 700; color: var(--ws-ink); }
+.ws-erp .ws-sidebar { background: var(--ws-sidebar); color: var(--ws-surface); }
+.ws-erp .ws-sidebar a { color: var(--ws-sidebar-text); }
+.ws-erp .ws-sidebar a:hover { background: var(--ws-sidebar-hover); color: var(--ws-surface); }
+.ws-erp .ws-sidebar a.ws-active { background: var(--ws-action); color: var(--ws-surface); }
+.ws-erp .ws-sidebar :focus-visible { outline-color: var(--ws-surface); }
+.ws-erp .ws-brand-mark { background: var(--ws-action); color: var(--ws-surface); border-radius: var(--ws-radius); }
+.ws-erp .ws-page-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
+.ws-erp .ws-page-heading h1 { margin: 0; font-size: 24px; line-height: 1.18; letter-spacing: -.24px; font-weight: 700; color: var(--ws-ink); }
+.ws-erp .ws-page-heading p { margin: 8px 0 0; color: var(--ws-secondary); font-size: 14px; }
+.ws-erp .ws-breadcrumb { margin-bottom: 8px; color: var(--ws-secondary); font-size: 12px; }
+.ws-erp .ws-card { padding: 24px; background: var(--ws-surface); border: 1px solid var(--ws-line); border-radius: var(--ws-radius-lg); box-shadow: var(--ws-shadow-card); min-width: 0; }
+.ws-erp .ws-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
+.ws-erp .ws-kpi-label { color: var(--ws-secondary); font-size: 14px; }
+.ws-erp .ws-kpi-value { margin: 12px 0 6px; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ws-erp .ws-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 9999px; background: var(--ws-line); color: var(--ws-secondary); font-size: 12px; font-weight: 600; }
+.ws-erp .ws-badge.ws-info { background: var(--ws-info-bg); color: var(--ws-info-ink); border-color: var(--ws-info-line); }
+.ws-erp .ws-badge.ws-ok { background: var(--ws-success-bg); color: var(--ws-success); border-color: var(--ws-success-line); }
+.ws-erp .ws-badge.ws-warn { background: var(--ws-warning-bg); color: var(--ws-warning); border-color: var(--ws-warning-line); }
+.ws-erp .ws-badge.ws-danger { background: var(--ws-danger-bg); color: var(--ws-danger); border-color: var(--ws-danger-line); }
+.ws-erp .p-button { min-height: var(--ws-control-height); font-weight: 600; }
+.ws-erp .p-button.p-button-sm { min-height: 36px; }
+.ws-erp .p-datatable .p-datatable-thead > tr > th { background: var(--ws-app); color: var(--ws-secondary); font-size: 14px; }
+.ws-erp .p-datatable .p-datatable-tbody > tr:hover { background: var(--ws-app); }
+.ws-erp .p-dialog { border-radius: var(--ws-radius-lg); }
+.ws-erp .p-tablist-active-bar { background: var(--ws-action); }
+@media (max-width: 1100px) { .ws-erp .ws-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .ws-erp .ws-kpis { gap: 12px; } .ws-erp .ws-card { padding: 16px; } .ws-erp .ws-kpi-value { font-size: 20px; } }
+@media (prefers-reduced-motion: reduce) { .ws-erp *, .ws-erp *::before, .ws-erp *::after { animation: none !important; transition: none !important; } }

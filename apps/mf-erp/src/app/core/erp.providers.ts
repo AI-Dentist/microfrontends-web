@@ -2,7 +2,7 @@ import { EnvironmentProviders, Provider } from '@angular/core';
 import { provideEchartsCore } from 'ngx-echarts';
 import { MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
-import Aura from '@primeuix/themes/aura';
+import { WorkspacePreset } from './theme/workspace-preset';
 import { provideErpGraphql, ErpGraphqlConfig } from './graphql/graphql.provider';
 import { HttpLink } from 'apollo-angular/http';
 import { CriticalMutationService } from './offline/critical-mutation.service';
@@ -35,7 +35,7 @@ export function provideErp(config: ErpGraphqlConfig = {}): (Provider | Environme
     providePrimeNG({
       ripple: true,
       theme: {
-        preset: Aura,
+        preset: WorkspacePreset,
         options: { darkModeSelector: '.erp-dark', cssLayer: { name: 'primeng', order: 'theme, base, primeng' } },
       },
     }),

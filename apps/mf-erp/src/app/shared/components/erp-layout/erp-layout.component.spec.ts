@@ -46,8 +46,10 @@ describe('ERP shared standalone/federated frame', () => {
 
   it('never starts the local AI (no worker, no model download) when mounted hosted', () => {
     runtime = new ErpRuntimeContext({ mode: 'hosted', graphqlUrl: 'https://api.example/erp/graphql', getAccessToken: () => 'token' });
-    render();
+    const f = render();
     expect(start).not.toHaveBeenCalled();
+    expect(f.nativeElement.querySelectorAll('aside')).toHaveLength(0);
+    expect(f.nativeElement.querySelector('[data-testid="network-status"]')).not.toBeNull();
   });
 
   it('renders one minimal sidebar with the canonical relative destinations including KPIs', () => {
