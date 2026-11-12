@@ -1,0 +1,94 @@
+/* Workspace sign-in layer over keycloak.v2 (PatternFly v5). Tokens mirror design/workspace-tokens.json;
+   layout mirrors the Shell sign-in (story panel + form). Only presentation: no markup or flow changes. */
+.login-pf {
+  --ws-font: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --ws-ink: #0f172a; --ws-secondary: #475569; --ws-app: #f8fafc; --ws-surface: #ffffff;
+  --ws-line: #e2e8f0; --ws-border-strong: #64748b; --ws-action: #0369a1; --ws-action-hover: #075985;
+  --ws-focus: #075985; --ws-sidebar: #0f172a; --ws-sidebar-text: #cbd5e1;
+  --ws-danger: #b91c1c; --ws-danger-bg: #fef2f2; --ws-danger-line: #fecaca;
+  --pf-v5-global--FontFamily--text: var(--ws-font);
+  --pf-v5-global--FontFamily--heading: var(--ws-font);
+  --pf-v5-global--primary-color--100: var(--ws-action);
+  --pf-v5-global--primary-color--200: var(--ws-action-hover);
+  --pf-v5-global--link--Color: var(--ws-action);
+  --pf-v5-global--link--Color--hover: var(--ws-action-hover);
+  color-scheme: light;
+}
+.login-pf, .login-pf body, #keycloak-bg { background: var(--ws-app); color: var(--ws-ink); font-family: var(--ws-font); }
+
+.login-pf .pf-v5-c-login { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--ws-app); }
+.login-pf .pf-v5-c-login__container {
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-areas: "header main";
+  width: 100%; max-width: 1000px; margin: 0; padding: 0;
+  background: var(--ws-surface); border: 1px solid var(--ws-line); border-radius: 16px; overflow: hidden;
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / .1);
+}
+
+/* Story panel */
+.login-pf .pf-v5-c-login__header {
+  grid-area: header; margin: 0; padding: 48px; display: grid; align-content: space-between; gap: 24px;
+  background: var(--ws-sidebar); color: var(--ws-surface);
+}
+.login-pf #kc-header-wrapper {
+  display: flex; align-items: center; gap: 12px; padding: 0; margin: 0;
+  font: 700 18px/1.2 var(--ws-font); letter-spacing: 0; text-transform: none; color: var(--ws-surface); white-space: normal;
+}
+.login-pf #kc-header-wrapper::before {
+  content: "✚" / ""; display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px;
+  border-radius: 10px; background: var(--ws-action); color: var(--ws-surface); font-size: 18px;
+}
+.login-pf .pf-v5-c-login__header::after {
+  content: "Tu clínica, conectada.\A Tu jornada, más clara." / "";
+  white-space: pre-line; font: 700 24px/1.25 var(--ws-font); letter-spacing: -.24px; color: var(--ws-surface);
+}
+
+/* Form panel */
+.login-pf .pf-v5-c-login__main {
+  grid-area: main; margin: 0; padding: 48px; display: grid; align-content: center; gap: 24px;
+  background: var(--ws-surface); border-radius: 0; box-shadow: none;
+}
+.login-pf .pf-v5-c-login__main-header { padding: 0; margin: 0; display: block; }
+.login-pf #kc-page-title { margin: 0; font: 700 24px/1.18 var(--ws-font); letter-spacing: -.24px; color: var(--ws-ink); }
+.login-pf .pf-v5-c-login__main-body, .login-pf .pf-v5-c-login__main-footer { padding: 0; margin: 0; }
+.login-pf .pf-v5-c-form { gap: 16px; }
+.login-pf .pf-v5-c-form__label-text { font: 600 14px var(--ws-font); color: var(--ws-ink); }
+
+/* Fields: one solid strong boundary (WCAG 1.4.11), 10px radius, 44px targets. */
+.login-pf .pf-v5-c-form-control {
+  min-height: 44px; border: 1px solid var(--ws-border-strong); border-radius: 10px; background: var(--ws-surface);
+}
+.login-pf .pf-v5-c-form-control::before, .login-pf .pf-v5-c-form-control::after { display: none; }
+.login-pf .pf-v5-c-form-control > input { min-height: 42px; padding: 10px 14px; font: 14px var(--ws-font); color: var(--ws-ink); }
+.login-pf .pf-v5-c-form-control:focus-within { outline: 3px solid var(--ws-focus); outline-offset: 3px; }
+.login-pf .pf-v5-c-form-control.pf-m-error { border-color: var(--ws-danger); }
+.login-pf .pf-v5-c-input-group { gap: 8px; }
+.login-pf #password-show-password {
+  min-width: 44px; min-height: 44px; border: 1px solid var(--ws-border-strong); border-radius: 10px;
+  background: var(--ws-surface); color: var(--ws-secondary);
+}
+.login-pf #password-show-password::after { display: none; }
+.login-pf #password-show-password:hover { background: var(--ws-line); }
+
+/* Primary action */
+.login-pf #kc-login {
+  width: 100%; min-height: 48px; border: 0; border-radius: 10px;
+  background-color: var(--ws-action); color: var(--ws-surface); font: 600 16px var(--ws-font);
+}
+.login-pf #kc-login:hover { background-color: var(--ws-action-hover); }
+.login-pf :focus-visible { outline: 3px solid var(--ws-focus); outline-offset: 3px; }
+
+/* Messages keep their text and icon; only the workspace shape and danger palette. */
+.login-pf .pf-v5-c-alert { border-radius: 10px; }
+.login-pf .pf-v5-c-alert.pf-m-danger { background: var(--ws-danger-bg); border: 1px solid var(--ws-danger-line); }
+.login-pf .pf-v5-c-helper-text__item-text.pf-m-error, .login-pf .kc-feedback-text { color: var(--ws-danger); }
+
+@media (max-width: 760px) {
+  .login-pf .pf-v5-c-login { padding: 16px; }
+  .login-pf .pf-v5-c-login__container { grid-template-columns: minmax(0, 1fr); grid-template-areas: "header" "main"; }
+  .login-pf .pf-v5-c-login__header, .login-pf .pf-v5-c-login__main { padding: 24px; }
+  .login-pf .pf-v5-c-login__header { gap: 16px; }
+  .login-pf .pf-v5-c-login__header::after { font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-pf *, .login-pf *::before, .login-pf *::after { animation: none !important; transition: none !important; }
+}
