@@ -93,6 +93,13 @@ test('Azure nginx serves SPA routes, explicit unavailable Clinical, no-store man
   assert.match(shell, /try_files \$uri =404/); assert.match(erp, /location \^~ \/remotes\/erp\//);
   assert.match(erp, /try_files \$uri =404/); assert.doesNotMatch(erp, /\/index\.html/);
 });
+test('ERP nginx serves the local AI runtime ES modules (.mjs) as JavaScript', () => {
+  // Browsers refuse to execute module scripts served as application/octet-stream.
+  const erp = read('deploy/azure/erp.nginx.conf');
+  const types = erp.match(/types\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(types, /application\/javascript\s+mjs\s*;/);
+  assert.match(types, /application\/wasm\s+wasm\s*;/);
+});
 test('Azure CI uses dedicated key and public repo fast-forward deploy including orphan removal', () => {
   const workflow = read('.github/workflows/deploy-azure.yml');
   assert.match(workflow, /^on:\r?\n  workflow_dispatch:\s*\r?\n\S/m);
