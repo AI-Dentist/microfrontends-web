@@ -335,3 +335,40 @@ test('bounded refresh clears grants and aborts even if network ignores cancellat
   assert.ok(timeout); timeout.fn(); await rejection; closed(f);
   wait.resolve(await f.tokens()); await Promise.resolve(); closed(f);
 });
+test('direct sign-in: /login starts exactly one PKCE authorization when no session and no sign-out marker', async () => {
+  const f = fixture();
+  const routing = createAuthRouting({ session: f.session, storage: f.storage, navigate: async () => {} });
+  assert.equal(await routing.autoLogin(), true);
+  assert.equal(f.navigations.length, 1);
+  const authorization = new URL(f.navigations[0]);
+  assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256');
+  assert.equal(authorization.searchParams.has('prompt'), false);
+  assert.equal(await routing.autoLogin(), false);
+  assert.equal(f.navigations.length, 1, 'at most one automatic authorization per page');
+});
+test('direct sign-in never bypasses an explicit sign-out', async () => {
+  const f = fixture();
+  const options = { session: f.session, storage: f.storage, navigate: async () => {} };
+  await f.authenticated(); await createAuthRouting(options).logout();
+  const count = f.navigations.length;
+  const reloaded = createAuthRouting(options);
+  assert.equal(await reloaded.autoLogin(), false);
+  assert.equal(f.navigations.length, count);
+  assert.equal(await reloaded.protectedRoute('/'), '/login');
+  assert.equal(f.navigations.length, count);
+});
+test('direct sign-in stops after a failed callback instead of looping', async () => {
+  const f = fixture(); const destinations = [];
+  const routing = createAuthRouting({ session: f.session, storage: f.storage, navigate: async path => destinations.push(path) });
+  assert.equal(await routing.autoLogin(), true);
+  await routing.callback(`${oidc.redirectUri}?error=access_denied&state=${f.tx.state}`);
+  assert.deepEqual(destinations, ['/login']);
+  assert.equal(await routing.autoLogin(), false);
+  assert.equal(f.navigations.length, 1);
+});
+test('direct sign-in does nothing while already authenticated', async () => {
+  const f = fixture(); await f.authenticated(); const count = f.navigations.length;
+  const routing = createAuthRouting({ session: f.session, storage: f.storage, navigate: async () => {} });
+  assert.equal(await routing.autoLogin(), false);
+  assert.equal(f.navigations.length, count);
+});

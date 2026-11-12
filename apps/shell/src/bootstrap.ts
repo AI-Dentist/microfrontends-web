@@ -40,7 +40,13 @@ class Missing {}
     </section>
   </div>
 ` })
-class Login { readonly auth = inject(AuthService); }
+class Login {
+  readonly auth = inject(AuthService);
+  constructor() {
+    if (this.auth.authenticated()) void inject(Router).navigateByUrl('/', { replaceUrl: true });
+    else if (this.auth.state().status === 'unauthenticated') void this.auth.autoLogin();
+  }
+}
 
 @Component({ standalone: true, template: '<h1>Completing sign in</h1><p role="status">Checking your session…</p>' })
 class Callback {
@@ -240,7 +246,7 @@ export function bootstrap(config: PlatformConfigV1) {
     return styleReady;
   }
   const buildRoutes = (): Routes => [
-    { path: '', pathMatch: 'full', component: Home },
+    { path: '', pathMatch: 'full', component: Home, canActivate: [authenticated] },
     { path: 'login', component: Login },
     { path: 'auth/callback', component: Callback },
     { path: 'erp', component: AuthenticatedWorkspace, canMatch: [authenticated], canActivateChild: [authenticated], children: [{ path: '', loadChildren: () => {

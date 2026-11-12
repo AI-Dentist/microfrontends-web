@@ -23,6 +23,13 @@ export class AuthService {
     catch { this.error.set('Sign in unavailable. Please try again.'); }
     finally { this.busy.set(false); }
   }
+  /** Goes straight to the sign-in form when allowed; otherwise the login page offers the button. */
+  async autoLogin() {
+    if (this.busy() || this.error()) return;
+    this.busy.set(true);
+    try { if (!await this.routing.autoLogin()) this.busy.set(false); }
+    catch { this.busy.set(false); this.error.set('El inicio de sesión no está disponible. Intenta de nuevo.'); }
+  }
   async callback(href: string) {
     this.busy.set(true); this.error.set(null);
     try {

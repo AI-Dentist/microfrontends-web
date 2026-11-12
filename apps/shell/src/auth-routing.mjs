@@ -3,6 +3,8 @@
 const signedOutKey = 'platform.oidc.signed-out.v1';
 export function createAuthRouting({ session, storage, navigate, pageUrl = globalThis.location?.href }) {
   let attempted = false;
+  // Direct sign-in from /login: at most once per page, never after a failed callback.
+  let autoUsed = false, callbackFailed = false;
   const store = () => storage === undefined ? globalThis.sessionStorage : storage;
   // This URL flag can only suppress restoration, never authenticate or redirect.
   try {
@@ -30,6 +32,15 @@ export function createAuthRouting({ session, storage, navigate, pageUrl = global
         return false;
       } catch { return '/login'; }
     },
+    /** Opens the identity provider sign-in form without an intermediate click, unless the user
+     *  explicitly signed out (that choice must stick) or this page already failed a callback. */
+    async autoLogin() {
+      if (autoUsed || callbackFailed || session.snapshot().status !== 'unauthenticated') return false;
+      try { if (store().getItem(signedOutKey) !== null) return false; } catch { return false; }
+      autoUsed = true; attempted = true;
+      await session.login('/');
+      return true;
+    },
     async login() {
       // If storage is denied, PKCE itself fails closed; never bypass it.
       store().removeItem(signedOutKey);
@@ -38,7 +49,7 @@ export function createAuthRouting({ session, storage, navigate, pageUrl = global
     async callback(href) {
       attempted = true;
       try { await navigate(await session.callback(href)); return true; }
-      catch { await navigate('/login'); return false; }
+      catch { callbackFailed = true; await navigate('/login'); return false; }
     },
     async logout() {
       attempted = true;

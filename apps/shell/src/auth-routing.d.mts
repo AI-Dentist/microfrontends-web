@@ -6,6 +6,8 @@ export function createAuthRouting(options: {
   navigate: (path: string) => Promise<unknown>;
 }): {
   protectedRoute(target: string): Promise<boolean | string>;
+  /** Opens the provider sign-in form once per page unless the user explicitly signed out. */
+  autoLogin(): Promise<boolean>;
   login(): Promise<void>;
   callback(href: string): Promise<boolean>;
   logout(): Promise<void>;
