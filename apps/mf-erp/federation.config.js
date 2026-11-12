@@ -2,7 +2,7 @@ import { withNativeFederation, shareAll } from '@angular-architects/native-feder
 
 const sharedConfig = { singleton: true, strictVersion: true, requiredVersion: 'auto' };
 
-// Publish every Angular secondary entry point so the shell and other remotes reuse ours.
+// Publish Angular secondary entry points so the shell and remotes reuse the same runtime.
 const angularWithSecondaries = Object.fromEntries(
   ['@angular/common', '@angular/core', '@angular/forms', '@angular/platform-browser', '@angular/router'].map((pkg) => [
     pkg,
@@ -21,6 +21,7 @@ export default withNativeFederation({
 
   shared: {
     ...shareAll(sharedConfig, { overrides: angularWithSecondaries }),
+
   },
 
   skip: [
@@ -28,6 +29,10 @@ export default withNativeFederation({
     'rxjs/fetch',
     'rxjs/testing',
     'rxjs/webSocket',
+    // Themes are app-local presentation data, not a shared runtime. Their wildcard
+    // package exports cannot be fully enumerated as federation secondary entry points.
+    // Bundle the preset so the exposed routes never depend on an incomplete theme import map.
+    '@primeuix/themes',
     // Runs isolated inside the local AI Web Worker; never shared with the shell.
     '@huggingface/transformers',
   ],
