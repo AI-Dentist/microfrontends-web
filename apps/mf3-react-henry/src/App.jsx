@@ -18,6 +18,7 @@ import { EstudiosPage } from './pages/EstudiosPage.jsx';
 
 import './styles/theme.css';
 import './styles/components.css';
+import './styles/workspace.css';
 
 export function AppContent({ remoteContext }) {
   const [localTab, setLocalTab] = useState('consulta');
@@ -106,9 +107,15 @@ export function AppContent({ remoteContext }) {
   };
 
   return (
-    <div className="app-container">
-      <Header />
+    <div className={`app-container ws-clinical${remoteContext ? ' hosted' : ''}`}>
+      {!remoteContext && <Header />}
       <main className="main-content">
+        {remoteContext && (
+          <header className="page-heading">
+            <h1>Expediente clínico</h1>
+            <p>Historias clínicas, consultas, odontograma y estudios de los pacientes.</p>
+          </header>
+        )}
         <Navigation activeTab={activeTab} onSelectTab={selectTab} />
 
         {activeTab === 'consulta' && (
@@ -227,7 +234,7 @@ export function AppContent({ remoteContext }) {
 
         {activeTab === 'conectividad' && <ConectividadPage />}
       </main>
-      <Footer />
+      {!remoteContext && <Footer />}
     </div>
   );
 }

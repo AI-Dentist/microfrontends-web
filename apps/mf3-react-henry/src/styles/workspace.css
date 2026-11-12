@@ -1,0 +1,43 @@
+/* Workspace layer (prototype design/erp-workspace): scoped to the clinical root so it never leaks. */
+.ws-clinical { font: 16px/1.45 var(--ws-font); color: var(--ws-ink); background: var(--ws-app); }
+.ws-clinical *, .ws-clinical *::before, .ws-clinical *::after { box-sizing: border-box; }
+.ws-clinical .main-content { width: 100%; max-width: var(--ws-content-max); margin: 0 auto; padding: 24px 20px; }
+.ws-clinical.hosted .main-content { padding: 0; }
+.ws-clinical .page-heading { margin-bottom: 20px; }
+.ws-clinical .page-heading h1 { margin: 0; font-size: 24px; line-height: 1.18; letter-spacing: -.24px; color: var(--ws-ink); }
+.ws-clinical .page-heading p { margin: 8px 0 0; color: var(--ws-secondary); font-size: 14px; }
+.ws-clinical .nav-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; padding: 0; border: 0; border-bottom: 1px solid var(--ws-line); background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }
+.ws-clinical .nav-tab-btn { min-height: var(--ws-control-height); padding: 10px 18px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; color: var(--ws-secondary); font: 600 14px var(--ws-font); box-shadow: none; }
+.ws-clinical .nav-tab-btn:hover { background: var(--ws-muted-bg); color: var(--ws-ink); }
+.ws-clinical .nav-tab-btn.active { background: transparent; color: var(--ws-action); border-bottom-color: var(--ws-action); }
+.ws-clinical .clinic-card, .ws-clinical .modal-container { background: var(--ws-surface); border: 1px solid var(--ws-line); border-radius: var(--ws-radius-lg); box-shadow: var(--ws-shadow-card); }
+.ws-clinical .clinic-card { padding: 24px; }
+.ws-clinical .btn-primary, .ws-clinical .btn-secondary { min-height: var(--ws-control-height); padding: 10px 16px; border-radius: var(--ws-radius); font: 600 14px var(--ws-font); }
+.ws-clinical .btn-primary { background: var(--ws-action); border: 1px solid var(--ws-action); color: var(--ws-surface); }
+.ws-clinical .btn-primary:hover:not(:disabled) { background: var(--ws-action-hover); border-color: var(--ws-action-hover); }
+.ws-clinical .btn-secondary { background: var(--ws-muted-bg); border: 1px solid var(--ws-border-strong); color: var(--ws-secondary); }
+.ws-clinical .btn-secondary:hover:not(:disabled) { background: var(--ws-line); }
+.ws-clinical button:disabled { cursor: not-allowed; opacity: .6; }
+.ws-clinical input:not([type=checkbox]):not([type=radio]), .ws-clinical select, .ws-clinical textarea { min-height: var(--ws-control-height); max-width: 100%; padding: 10px 14px; border: 1px solid var(--ws-border-strong); border-radius: var(--ws-radius); background: var(--ws-surface); color: var(--ws-ink); font: 14px var(--ws-font); }
+.ws-clinical textarea { min-height: 90px; }
+.ws-clinical input[type=checkbox], .ws-clinical input[type=radio] { accent-color: var(--ws-action); }
+.ws-clinical .clinic-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ws-clinical .clinic-table th, .ws-clinical .clinic-table td { padding: 12px 16px; border-bottom: 1px solid var(--ws-line); text-align: left; }
+.ws-clinical .clinic-table th { background: var(--ws-app); color: var(--ws-secondary); font-weight: 600; }
+.ws-clinical .clinic-table tbody tr:hover { background: var(--ws-app); }
+.ws-clinical .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: 600; }
+.ws-clinical .empty-state { padding: 24px; color: var(--ws-secondary); text-align: center; }
+.ws-clinical .problem-alert { border-radius: var(--ws-radius); }
+.ws-clinical .modal-overlay { background: rgba(15, 23, 42, .6); }
+.ws-clinical :focus-visible { outline: 3px solid var(--ws-focus); outline-offset: 3px; }
+.ws-clinical .app-header { background: var(--ws-surface); border-bottom: 1px solid var(--ws-line); }
+.ws-clinical .brand-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--ws-radius); background: var(--ws-action); color: var(--ws-surface); }
+.ws-clinical .brand-title { color: var(--ws-ink); font-size: 18px; }
+.ws-clinical .brand-subtitle { color: var(--ws-secondary); }
+@media (max-width: 760px) {
+  .ws-clinical .main-content { padding: 20px 16px; }
+  .ws-clinical .clinic-card { padding: 16px; }
+  .ws-clinical .nav-tabs { gap: 0; }
+  .ws-clinical .nav-tab-btn { padding: 10px 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .ws-clinical *, .ws-clinical *::before, .ws-clinical *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
