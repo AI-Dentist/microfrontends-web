@@ -1,4 +1,4 @@
-import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
+import { createEnvironmentInjector, EnvironmentInjector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideErp } from './erp.providers';
 import { PrimeNG } from 'primeng/config';
@@ -17,6 +17,27 @@ import { KpiDataLoaderService } from '../features/kpis/kpi-data-loader.service';
 import { EMPTY_KPIS_AGENDA_ENVELOPE_FIXTURE } from '../features/kpis/kpi-fixtures';
 
 describe('federated ERP route providers', () => {
+  for (const mode of ['standalone', 'hosted'] as const) {
+    it(`configures the ${mode} theme once across route injectors without reactive reapplication`, () => {
+      const theme = signal<unknown>(undefined);
+      const prime = { theme, setConfig: vi.fn((config: { theme: unknown }) => theme.set(config.theme)) };
+      TestBed.configureTestingModule({ providers: [{ provide: PrimeNG, useValue: prime }] });
+      const parent = TestBed.inject(EnvironmentInjector);
+      const config = mode === 'hosted'
+        ? { mode: 'hosted' as const, graphqlUrl: 'https://host.example/graphql', getAccessToken: () => null }
+        : {};
+      const first = createEnvironmentInjector(provideErp(config), parent);
+      const second = createEnvironmentInjector(provideErp(config), parent);
+      try {
+        expect(prime.setConfig).toHaveBeenCalledTimes(1);
+        expect(theme()).toEqual(expect.objectContaining({ preset: WorkspacePreset }));
+        theme.set(undefined);
+        TestBed.tick();
+        expect(prime.setConfig).toHaveBeenCalledTimes(1);
+      } finally { second.destroy(); first.destroy(); }
+    });
+  }
+
   it('applies the workspace PrimeNG theme when created as a hosted route injector', () => {
     TestBed.configureTestingModule({ providers: [] });
     const route = createEnvironmentInjector([

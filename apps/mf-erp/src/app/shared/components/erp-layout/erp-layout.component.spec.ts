@@ -52,6 +52,13 @@ describe('ERP shared standalone/federated frame', () => {
     expect(f.nativeElement.querySelector('[data-testid="network-status"]')).not.toBeNull();
   });
 
+  it.each([false, true])('avoids duplicate frame landmarks; hosted=%s', hosted => {
+    if (hosted) runtime = new ErpRuntimeContext({ mode: 'hosted', graphqlUrl: 'https://host.example/graphql', getAccessToken: () => null });
+    const f = render();
+    expect(f.nativeElement.querySelectorAll('aside[aria-label="Navegación ERP"]')).toHaveLength(hosted ? 0 : 1);
+    expect(f.nativeElement.querySelectorAll('main, [role="main"]')).toHaveLength(hosted ? 0 : 1);
+  });
+
   it('renders one minimal sidebar with the canonical relative destinations including KPIs', () => {
     const f = render();
     const sidebars = f.nativeElement.querySelectorAll('aside');
