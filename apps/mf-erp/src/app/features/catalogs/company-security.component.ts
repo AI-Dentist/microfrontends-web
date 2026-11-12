@@ -38,8 +38,8 @@ const IDENTITY_CONFLICT = 'BAD_REQUEST: La identidad de usuario ya está vincula
   imports: [DatePipe, FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, SelectModule, TableModule, TagModule, TooltipModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="space-y-6 p-4">
-      <div class="rounded-lg border border-slate-200 bg-white p-4">
+    <section class="space-y-6">
+      <div class="ws-card">
         <h2 class="mb-3 text-xl font-semibold text-slate-800">Datos de la Clínica</h2>
         @if (fromCache()) { <p class="mb-3 text-sm text-amber-700" role="status">Caché sin conexión</p> }
         <form [formGroup]="form" (ngSubmit)="save()" class="grid max-w-3xl grid-cols-2 gap-3">
@@ -60,7 +60,7 @@ const IDENTITY_CONFLICT = 'BAD_REQUEST: La identidad de usuario ya está vincula
       </div>
 
       @if (isAdmin()) {
-      <div class="rounded-lg border border-slate-200 bg-white p-4">
+      <div class="ws-card">
         <h2 class="text-xl font-semibold text-slate-800">Usuarios</h2>
         <p class="mb-3 text-sm text-slate-500">
           Administración de roles y bajas lógicas. El servidor impide desactivarse a sí mismo, quitarse el propio rol ADMIN o dejar el sistema sin un ADMIN activo.
@@ -108,7 +108,7 @@ const IDENTITY_CONFLICT = 'BAD_REQUEST: La identidad de usuario ya está vincula
         </p-table>
       </div>
 
-      <div class="rounded-lg border border-slate-200 bg-white p-4" data-testid="new-user-form">
+      <div class="ws-card" data-testid="new-user-form">
         <h2 class="text-xl font-semibold text-slate-800">Nuevo usuario</h2>
         <p class="mb-3 text-sm text-slate-500">
           Crea el usuario ERP y vincula su identidad de Keycloak en una sola operación. Si falla, no se crea ningún usuario.
@@ -156,7 +156,7 @@ const IDENTITY_CONFLICT = 'BAD_REQUEST: La identidad de usuario ya está vincula
         </form>
       </div>
 
-      <div class="rounded-lg border border-slate-200 bg-white p-4">
+      <div class="ws-card">
         <h2 class="text-xl font-semibold text-slate-800">Vincular identidad</h2>
         <p class="mb-3 text-sm text-slate-500">
           Asocia un usuario ERP activo con su identidad de Keycloak (subject). Es necesario para que un cajero pueda registrar cobros y egresos. El subject se envía tal como se escribe.
@@ -178,7 +178,7 @@ const IDENTITY_CONFLICT = 'BAD_REQUEST: La identidad de usuario ya está vincula
         </form>
       </div>
 
-      <div class="rounded-lg border border-slate-200 bg-white p-4">
+      <div class="ws-card">
         <h2 class="mb-3 text-xl font-semibold text-slate-800">Logs de auditoría</h2>
         <p-table [value]="logs()" [loading]="loading()" size="small" stripedRows>
           <ng-template #header>

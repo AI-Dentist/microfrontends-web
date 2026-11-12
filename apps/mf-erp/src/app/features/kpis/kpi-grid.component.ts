@@ -15,8 +15,8 @@ import { KpiFilterComponent } from './kpi-filter.component';
   imports: [RouterLink, KpiFilterComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="space-y-6 p-4">
-      <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
+    <section class="space-y-6">
+      <header class="ws-page-heading">
         <div>
           <h1 class="text-2xl font-bold tracking-tight text-slate-800">KPIs ejecutivos</h1>
           <p class="text-sm text-slate-500">Métricas clave financieras y operativas de la clínica.</p>
@@ -39,7 +39,7 @@ import { KpiFilterComponent } from './kpi-filter.component';
           @for (def of kpis; track def.id) {
             @let vm = loader.getView(def.id);
             <div
-              class="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md"
+              class="ws-card flex flex-col justify-between"
               [attr.data-testid]="'kpi-card-' + def.id"
             >
               <div>

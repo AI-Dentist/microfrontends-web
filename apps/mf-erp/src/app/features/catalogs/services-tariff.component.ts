@@ -55,8 +55,8 @@ const SEARCH_LIMIT = 8;
   providers: [ConfirmationService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="space-y-4 p-4">
-      <header class="flex flex-wrap items-center justify-between gap-3">
+    <section class="space-y-6">
+      <header class="ws-page-heading">
         <div class="flex items-center gap-3">
           <h2 class="text-xl font-semibold text-slate-800">Arancel de Servicios Odontológicos</h2>
           @if (fromCache()) {

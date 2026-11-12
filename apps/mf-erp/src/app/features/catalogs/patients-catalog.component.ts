@@ -49,8 +49,8 @@ const SEARCH_DEBOUNCE_MS = 300;
   providers: [ConfirmationService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="space-y-4 p-4">
-      <header class="flex flex-wrap items-center justify-between gap-3">
+    <section class="space-y-6">
+      <header class="ws-page-heading">
         <div class="flex items-center gap-3">
           <h2 class="text-xl font-semibold text-slate-800">Pacientes</h2>
           @if (fromCache()) {

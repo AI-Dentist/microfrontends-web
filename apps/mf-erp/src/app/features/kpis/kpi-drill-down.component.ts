@@ -34,7 +34,7 @@ import { KpiFilterComponent } from './kpi-filter.component';
       </nav>
 
       @if (definition(); as def) {
-        <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
+        <header class="ws-page-heading">
           <div>
             <div class="flex items-center gap-2">
               <h1 class="text-2xl font-bold tracking-tight text-slate-800">

@@ -37,7 +37,7 @@ import { validateKpiPeriod } from '../kpis/kpi-period';
   providers: [ManualReportService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="flex flex-col gap-4 p-4" data-testid="manual-report-builder">
+    <section class="ws-card flex flex-col gap-4" data-testid="manual-report-builder">
       <header>
         <h1 class="text-xl font-semibold text-slate-800">Constructor manual de reportes</h1>
         <p class="text-sm text-slate-600">

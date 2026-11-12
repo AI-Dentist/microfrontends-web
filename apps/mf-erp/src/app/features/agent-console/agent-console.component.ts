@@ -27,10 +27,11 @@ type Command = Readonly<{
   imports: [FormsModule, ButtonModule, TextareaModule, DynamicReportViewer, ManualReportBuilderComponent, LucideMic, LucideMicOff, LucideSend],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="flex flex-col gap-4 p-4">
-      <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 class="text-xl font-semibold text-slate-800">Co-Piloto & Monitor de Negocio ERP</h1>
+    <section class="flex flex-col gap-6">
+      <header class="ws-page-heading items-start">
+        <div class="max-w-3xl">
+          <h1>Agente y reportes</h1>
+          <p>Pide reportes, consultas o acciones en lenguaje natural, o arma un reporte con el constructor manual.</p>
           <p class="text-sm text-slate-600">Las instrucciones se envían a MS1 con tu identidad y permisos.
             Las instrucciones pueden ejecutar acciones: revisa el texto antes de enviarlo.
             El dictado depende del navegador y puede requerir conexión y su proveedor de voz.</p>
@@ -59,7 +60,7 @@ type Command = Readonly<{
         <erp-manual-report-builder />
       } @else {
       @if (!canExecute()) { <p role="alert">Tu rol permite consultar el historial, no ejecutar instrucciones.</p> }
-      <form class="flex flex-col gap-3" (submit)="$event.preventDefault(); submit()">
+      <form class="ws-card flex flex-col gap-4" (submit)="$event.preventDefault(); submit()">
         <label class="font-medium">Instrucción para el agente
           <textarea pTextarea name="instruccion" aria-label="Instrucción para el agente" rows="3"
             class="mt-1 w-full" placeholder="Escribe o dicta una instrucción..."
@@ -106,7 +107,7 @@ type Command = Readonly<{
       @if (historyError(); as message) { <p role="alert">{{ message }}</p> }
       @if (mcpError(); as message) { <p role="alert">{{ message }}</p> }
       <div class="grid gap-4 lg:grid-cols-[18rem_1fr]">
-        <aside class="flex flex-col gap-2">
+        <aside class="ws-card flex flex-col gap-2" aria-label="Historial del agente">
           <h2 class="font-semibold">Historial del agente</h2>
           @for (entry of history(); track entry.interaccionId) {
             <button type="button" class="rounded border p-2 text-left text-sm hover:bg-slate-50"
@@ -116,9 +117,9 @@ type Command = Readonly<{
             </button>
           } @empty { <p class="text-sm text-slate-500">Sin interacciones.</p> }
         </aside>
-        <main aria-live="polite">
+        <div class="min-w-0" aria-live="polite">
           @if (response(); as current) {
-            <article class="flex flex-col gap-3">
+            <article class="ws-card flex flex-col gap-3">
               <h2 class="font-semibold">{{ current.instruccionOriginal }}</h2>
               <p class="whitespace-pre-wrap rounded bg-sky-50 p-3">{{ current.respuestaNaturalAgente }}</p>
               <div class="grid gap-2 sm:grid-cols-2" aria-label="Herramientas MCP invocadas">
@@ -151,7 +152,7 @@ type Command = Readonly<{
               @if (current.reporteGenerado; as report) { <erp-dynamic-report-viewer [report]="report" /> }
             </article>
           }
-        </main>
+        </div>
       </div>
       }
     </section>

@@ -46,9 +46,10 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
           </nav>
         </aside>
       }
-      <main class="mx-auto w-full min-w-0 max-w-[1200px] flex-1 px-4 py-5 md:px-5 md:py-6">
+      <!-- Hosted inside the Shell's <main>: a second main landmark would be ambiguous. -->
+      <div [attr.role]="hosted ? null : 'main'" class="mx-auto w-full min-w-0 max-w-[1200px] flex-1 px-4 py-5 md:px-5 md:py-6">
         <router-outlet />
-      </main>
+      </div>
       </div>
       <p-toast position="bottom-right" />
     </div>

@@ -38,8 +38,8 @@ import { QrPagofacilModal } from './qr-pagofacil-modal.component';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="space-y-4 p-4">
-      <header class="flex flex-wrap items-center justify-between gap-2">
+    <section class="space-y-6">
+      <header class="ws-page-heading">
         <div>
           <h1 class="text-xl font-semibold text-slate-800">Órdenes de cobro</h1>
           <p class="text-sm text-slate-500">Órdenes pendientes de pago.</p>
@@ -53,7 +53,7 @@ import { QrPagofacilModal } from './qr-pagofacil-modal.component';
         </p>
       }
 
-      <p-table [value]="orders()" [loading]="loading()" dataKey="id" size="small" [rowHover]="true">
+      <div class="ws-card ws-table-card"><p-table [value]="orders()" [loading]="loading()" dataKey="id" size="small" [rowHover]="true">
         <ng-template #header>
           <tr>
             <th>Paciente</th>
@@ -79,10 +79,10 @@ import { QrPagofacilModal } from './qr-pagofacil-modal.component';
             <td colspan="5" class="py-6 text-center text-slate-500">No hay órdenes de cobro pendientes.</td>
           </tr>
         </ng-template>
-      </p-table>
+      </p-table></div>
 
       @if (selected(); as order) {
-        <article class="space-y-3 rounded border border-slate-200 bg-white p-4" data-testid="order-detail">
+        <article class="ws-card space-y-4" data-testid="order-detail">
           <header class="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 class="text-lg font-medium text-slate-800">{{ order.id }} · {{ orderDescription(order) }}</h2>

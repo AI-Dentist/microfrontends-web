@@ -12,7 +12,7 @@ import { ServicesTariff } from './services-tariff.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4">
-      <h1 class="px-4 pt-4 text-xl font-semibold">Catálogos maestros</h1>
+      <header class="ws-page-heading"><div><h1>Catálogos maestros</h1><p>Pacientes, profesionales, consultorios y configuración de la clínica.</p></div></header>
       <p-tabs [value]="active()" (valueChange)="active.set($any($event))">
         <p-tablist>
           <p-tab value="pacientes">Pacientes</p-tab>

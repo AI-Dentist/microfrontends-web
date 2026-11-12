@@ -25,8 +25,8 @@ import { ExpenseModal } from './expense-modal.component';
   imports: [DatePipe, FormsModule, ButtonModule, DatePickerModule, TableModule, TagModule, BolivianosPipe, ExpenseModal],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="space-y-4 p-4">
-      <header class="flex flex-wrap items-end justify-between gap-3">
+    <section class="space-y-6">
+      <header class="ws-page-heading">
         <div>
           <h1 class="text-xl font-semibold text-slate-800">Flujo de caja</h1>
           <p class="text-sm text-slate-500">Ingresos y egresos del período.</p>
@@ -54,12 +54,12 @@ import { ExpenseModal } from './expense-modal.component';
         <p class="rounded bg-red-50 px-3 py-2 text-sm text-red-700">La fecha inicial debe ser anterior o igual a la fecha final.</p>
       }
 
-      <div class="grid gap-3 sm:grid-cols-3" data-testid="cash-kpis">
+      <div class="ws-kpis ws-kpis-three" data-testid="cash-kpis">
         @for (card of kpis(); track card.key) {
-          <div class="rounded border border-slate-200 bg-white p-4">
-            <p class="text-sm text-slate-500">{{ card.label }}</p>
+          <div class="ws-card">
+            <p class="ws-kpi-label">{{ card.label }}</p>
             <p
-              class="text-2xl font-semibold"
+              class="ws-kpi-value"
               [class.text-emerald-700]="card.key === 'ingresos'"
               [class.text-rose-700]="card.key === 'egresos' || card.negative"
               [class.text-slate-800]="card.key === 'saldo' && !card.negative"
@@ -70,7 +70,7 @@ import { ExpenseModal } from './expense-modal.component';
         }
       </div>
 
-      <p-table [value]="movements()" [loading]="loading()" dataKey="id" size="small" [rowHover]="true">
+      <div class="ws-card ws-table-card"><p-table [value]="movements()" [loading]="loading()" dataKey="id" size="small" [rowHover]="true">
         <ng-template #header>
           <tr>
             <th>Fecha</th>
@@ -96,7 +96,7 @@ import { ExpenseModal } from './expense-modal.component';
             <td colspan="6" class="py-6 text-center text-slate-500">No hay movimientos en el período seleccionado.</td>
           </tr>
         </ng-template>
-      </p-table>
+      </p-table></div>
     </section>
 
     @if (expenseOpen()) {

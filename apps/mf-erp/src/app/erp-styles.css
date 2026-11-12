@@ -22,7 +22,7 @@
 }
 .ws-erp :focus-visible { outline: 3px solid var(--ws-focus); outline-offset: 3px; }
 /* Unlayered on purpose: beats the layered utilities so every page heading follows the prototype. */
-.ws-erp main h1 { font-size: 24px; line-height: 1.18; letter-spacing: -.24px; font-weight: 700; color: var(--ws-ink); }
+.ws-erp h1 { font-size: 24px; line-height: 1.18; letter-spacing: -.24px; font-weight: 700; color: var(--ws-ink); }
 .ws-erp .ws-sidebar { background: var(--ws-sidebar); color: var(--ws-surface); }
 .ws-erp .ws-sidebar a { color: var(--ws-sidebar-text); }
 .ws-erp .ws-sidebar a:hover { background: var(--ws-sidebar-hover); color: var(--ws-surface); }
@@ -51,3 +51,28 @@
 @media (max-width: 1100px) { .ws-erp .ws-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .ws-erp .ws-kpis { gap: 12px; } .ws-erp .ws-card { padding: 16px; } .ws-erp .ws-kpi-value { font-size: 20px; } }
 @media (prefers-reduced-motion: reduce) { .ws-erp *, .ws-erp *::before, .ws-erp *::after { animation: none !important; transition: none !important; } }
+
+.ws-erp .ws-kpis-three { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.ws-erp .ws-table-card { padding: 4px; overflow-x: auto; }
+.ws-erp [data-testid=manual-report-builder] select, .ws-erp [data-testid=manual-report-builder] input:not([type=checkbox]), .ws-erp [data-testid=report-viewer] select { min-height: 44px; padding: 10px 14px; border: 1px solid var(--ws-border-strong); border-radius: var(--ws-radius); color: var(--ws-ink); background: var(--ws-surface); }
+.ws-erp .ws-page-heading h2 { font-size: 24px; line-height: 1.18; letter-spacing: -.24px; font-weight: 700; }
+.ws-erp p-table { display: block; max-width: 100%; overflow-x: auto; }
+@media(max-width:760px) { .ws-erp .ws-kpis-three { grid-template-columns: minmax(0,1fr); } }
+
+/* Semantic fallbacks keep workspace controls/tables consistent even before PrimeNG
+   injects its lazy component styles in a federated mount. No behavior is overridden. */
+.ws-erp button { min-height:44px; padding:10px 16px; border:1px solid var(--ws-border-strong); border-radius:var(--ws-radius); font:600 14px var(--ws-font); color:var(--ws-secondary); background:var(--ws-muted-bg); cursor:pointer; }
+.ws-erp button:hover:not(:disabled) { background:var(--ws-line); }
+.ws-erp button:disabled { cursor:not-allowed; opacity:.6; }
+.ws-erp p-button:not([severity]):not([text]) > button { color:var(--ws-surface); background:var(--ws-action); border-color:var(--ws-action); }
+.ws-erp p-button:not([severity]):not([text]) > button:hover:not(:disabled) { background:var(--ws-action-hover); }
+.ws-erp p-button[severity=danger] > button { color:var(--ws-danger); background:var(--ws-danger-bg); border-color:var(--ws-danger-line); }
+.ws-erp input:not([type=checkbox]):not([type=radio]), .ws-erp select, .ws-erp textarea { min-height:44px; min-width:0; max-width:100%; padding:10px 14px; border:1px solid var(--ws-border-strong); border-radius:var(--ws-radius); color:var(--ws-ink); background:var(--ws-surface); font:14px var(--ws-font); }
+.ws-erp textarea { min-height:90px; }
+.ws-erp input[type=checkbox], .ws-erp input[type=radio] { accent-color:var(--ws-action); }
+.ws-erp table { width:100%; border-collapse:collapse; font-size:14px; }
+.ws-erp th, .ws-erp td { padding:12px 16px; border-bottom:1px solid var(--ws-line); text-align:left; }
+.ws-erp th { background:var(--ws-app); color:var(--ws-secondary); font-weight:600; }
+.ws-erp tbody tr:hover { background:var(--ws-app); }
+.ws-erp .text-right { text-align:right; }
+.ws-erp .ws-kpis .ws-card { box-shadow:var(--ws-shadow-card); }

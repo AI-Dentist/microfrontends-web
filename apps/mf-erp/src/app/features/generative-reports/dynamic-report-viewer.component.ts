@@ -18,7 +18,7 @@ type ExportKind = 'excel' | 'pdf';
   imports: [AccordionModule, ButtonModule, TableModule, NgxEchartsDirective, LucideFileSpreadsheet, LucideFileText],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="flex flex-col gap-4" data-testid="report-viewer">
+    <section class="flex flex-col gap-4 rounded-[16px] border border-slate-200 bg-white p-6" data-testid="report-viewer">
       @if (report().titulo; as title) { <h2 class="text-lg font-semibold">{{ title }}</h2> }
       @if (report().resumenAnalitico; as summary) { <p>{{ summary }}</p> }
       <label>Tipo de gráfico
