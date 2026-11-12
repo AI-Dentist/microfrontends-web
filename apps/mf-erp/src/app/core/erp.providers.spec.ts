@@ -1,6 +1,8 @@
 import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideErp } from './erp.providers';
+import { PrimeNG } from 'primeng/config';
+import { WorkspacePreset } from './theme/workspace-preset';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { Apollo, gql } from 'apollo-angular';
 import { firstValueFrom } from 'rxjs';
@@ -15,6 +17,18 @@ import { KpiDataLoaderService } from '../features/kpis/kpi-data-loader.service';
 import { EMPTY_KPIS_AGENDA_ENVELOPE_FIXTURE } from '../features/kpis/kpi-fixtures';
 
 describe('federated ERP route providers', () => {
+  it('applies the workspace PrimeNG theme when created as a hosted route injector', () => {
+    TestBed.configureTestingModule({ providers: [] });
+    const route = createEnvironmentInjector([
+      ...provideErp({ mode: 'hosted', graphqlUrl: 'https://host.example/erp/graphql', getAccessToken: () => null }),
+      provideHttpClientTesting(),
+    ], TestBed.inject(EnvironmentInjector));
+    try {
+      // App initializers never run for a lazily created route injector, so the theme must be applied here.
+      expect(route.get(PrimeNG).theme()).toEqual(expect.objectContaining({ preset: WorkspacePreset }));
+    } finally { route.destroy(); }
+  });
+
   it('resolves financial identity and export in the hosted route, never from the root', async () => {
     const rootIdentity = {}, rootExport = {};
     TestBed.configureTestingModule({ providers: [
