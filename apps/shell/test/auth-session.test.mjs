@@ -400,3 +400,33 @@ test('verifier repro: failed IdP logout + refused marker storage + /login?signed
   assert.equal(await routing.autoLogin(), false);
   assert.equal(f.navigations.length, 0);
 });
+test('verifier regression: failed IdP logout plus rejected marker cannot restart automatic sign-in', async () => {
+  const f = fixture({ failLogout: true });
+  await f.authenticated();
+  const set = f.storage.setItem;
+  f.storage.setItem = (key, value) => {
+    if (key === 'platform.oidc.signed-out.v1') throw Error('Marker denied');
+    return set(key, value);
+  };
+  const destinations = [];
+  const options = { session: f.session, storage: f.storage, navigate: async path => destinations.push(path) };
+  await assert.rejects(createAuthRouting(options).logout(), { message: 'Identity provider logout unavailable' });
+  assert.equal(destinations.at(-1), '/login?signed_out=1');
+  const count = f.navigations.length;
+  f.session = f.newSession();
+  const next = createAuthRouting({ ...options, session: f.session, pageUrl: 'https://shell.example/login?signed_out=1' });
+  assert.equal(await next.protectedRoute('/'), '/login');
+  assert.equal(await next.autoLogin(), false);
+  assert.equal(f.navigations.length, count);
+});
+test('verifier regression: callback failure suppresses autoLogin during failure navigation', async () => {
+  const f = fixture();
+  let duringNavigation;
+  const routing = createAuthRouting({
+    session: f.session, storage: f.storage,
+    navigate: async path => { assert.equal(path, '/login'); duringNavigation = await routing.autoLogin(); },
+  });
+  assert.equal(await routing.callback(`${oidc.redirectUri}?error=access_denied&state=missing`), false);
+  assert.equal(duringNavigation, false);
+  assert.equal(f.navigations.length, 0);
+});
