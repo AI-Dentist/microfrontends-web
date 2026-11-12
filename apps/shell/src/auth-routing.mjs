@@ -15,19 +15,25 @@ export function createAuthRouting({ session, storage, navigate, pageUrl = global
     }
   } catch { /* No browser location in isolated callers. */ }
   session.subscribe(state => { if (state.status === 'authenticated') attempted = true; });
+  // Automatic authorization requires a functioning logout marker, not just readable storage,
+  // so an explicit sign-out can never be silently undone.
+  const markerAllowsAutomatic = () => {
+    try {
+      const tab = store();
+      if (tab.getItem(signedOutKey) !== null) return false;
+      tab.setItem(signedOutKey, '1');
+      if (tab.getItem(signedOutKey) !== '1') return false;
+      tab.removeItem(signedOutKey);
+      return tab.getItem(signedOutKey) === null;
+    } catch { return false; }
+  };
   return {
     async protectedRoute(target) {
       if (session.getAccessToken() !== null) { attempted = true; return true; }
       if (attempted || session.snapshot().status !== 'unauthenticated') return '/login';
       attempted = true;
       try {
-        const tab = store();
-        if (tab.getItem(signedOutKey) !== null) return '/login';
-        // Restoration requires a functioning logout marker, not just readable storage.
-        tab.setItem(signedOutKey, '1');
-        if (tab.getItem(signedOutKey) !== '1') return '/login';
-        tab.removeItem(signedOutKey);
-        if (tab.getItem(signedOutKey) !== null) return '/login';
+        if (!markerAllowsAutomatic()) return '/login';
         await session.login(target);
         return false;
       } catch { return '/login'; }
@@ -35,9 +41,9 @@ export function createAuthRouting({ session, storage, navigate, pageUrl = global
     /** Opens the identity provider sign-in form without an intermediate click, unless the user
      *  explicitly signed out (that choice must stick) or this page already failed a callback. */
     async autoLogin() {
-      if (autoUsed || callbackFailed || session.snapshot().status !== 'unauthenticated') return false;
-      try { if (store().getItem(signedOutKey) !== null) return false; } catch { return false; }
+      if (autoUsed || callbackFailed || attempted || session.snapshot().status !== 'unauthenticated') return false;
       autoUsed = true; attempted = true;
+      if (!markerAllowsAutomatic()) return false;
       await session.login('/');
       return true;
     },

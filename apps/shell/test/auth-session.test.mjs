@@ -372,3 +372,31 @@ test('direct sign-in does nothing while already authenticated', async () => {
   assert.equal(await routing.autoLogin(), false);
   assert.equal(f.navigations.length, count);
 });
+test('direct sign-in honours the signed_out address flag when the marker could not be stored', async () => {
+  const f = fixture();
+  const routing = createAuthRouting({ session: f.session, storage: f.storage, navigate: async () => {}, pageUrl: 'https://shell.example/login?signed_out=1' });
+  assert.equal(await routing.autoLogin(), false);
+  assert.equal(f.navigations.length, 0);
+});
+test('direct sign-in does not retry after protectedRoute already sent the user to /login on this page', async () => {
+  const bad = fixture({ metadata: { ...metadata, jwks_uri: 'https://evil.example/jwks' } });
+  const routing = createAuthRouting({ session: bad.session, storage: bad.storage, navigate: async () => {} });
+  assert.equal(await routing.protectedRoute('/erp'), '/login');
+  assert.equal(await routing.autoLogin(), false);
+  assert.equal(bad.navigations.length, 0);
+});
+test('direct sign-in requires a working sign-out marker, like SSO restoration', async () => {
+  const f = fixture();
+  const storage = { getItem: () => null, setItem() { throw Error('denied'); }, removeItem() {} };
+  const routing = createAuthRouting({ session: f.session, storage, navigate: async () => {} });
+  assert.equal(await routing.autoLogin(), false);
+  assert.equal(f.navigations.length, 0);
+});
+test('verifier repro: failed IdP logout + refused marker storage + /login?signed_out=1 issues no authorization', async () => {
+  const f = fixture();
+  const storage = { getItem: () => null, setItem() { throw Error('denied'); }, removeItem() {} };
+  const routing = createAuthRouting({ session: f.session, storage, navigate: async () => {}, pageUrl: 'https://shell.example/login?signed_out=1' });
+  assert.equal(await routing.protectedRoute('/'), '/login');
+  assert.equal(await routing.autoLogin(), false);
+  assert.equal(f.navigations.length, 0);
+});
