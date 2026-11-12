@@ -1,0 +1,11 @@
+.offline-workspace.ws-erp { max-width: 760px; margin: 24px auto; padding: 24px; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-lg); background: var(--ws-surface); box-shadow: var(--ws-shadow-card); }
+.offline-workspace form { display: grid; gap: 12px; margin: 24px 0; padding: 20px; border: 1px solid var(--ws-line); border-radius: var(--ws-radius); background: var(--ws-app); }
+.offline-workspace label { font-size: 14px; font-weight: 600; color: var(--ws-secondary); }
+.offline-workspace input { min-height: 44px; min-width: 0; padding: 10px 14px; border: 1px solid var(--ws-border-strong); border-radius: var(--ws-radius); background: var(--ws-surface); color: var(--ws-ink); }
+.offline-workspace button { min-height: 44px; padding: 10px 16px; border: 1px solid var(--ws-border-strong); border-radius: var(--ws-radius); font: 600 14px var(--ws-font); color: var(--ws-secondary); background: var(--ws-muted-bg); cursor: pointer; }
+.offline-workspace button[type=submit] { color: var(--ws-surface); background: var(--ws-action); border-color: var(--ws-action); }
+.offline-workspace button:disabled { cursor: not-allowed; opacity: .6; }
+.offline-workspace button:hover:not(:disabled) { filter: brightness(.95); }
+.offline-workspace .offline-limits { margin-top: 24px; padding: 16px; border: 1px solid var(--ws-info-line); border-radius: var(--ws-radius); color: var(--ws-info-ink); background: var(--ws-info-bg); font-size: 13px; }
+.offline-workspace [role=alert] { padding: 12px 16px; border-radius: var(--ws-radius); color: var(--ws-danger); background: var(--ws-danger-bg); }
+@media(max-width:760px) { .offline-workspace.ws-erp { margin: 16px auto; padding: 16px; } }

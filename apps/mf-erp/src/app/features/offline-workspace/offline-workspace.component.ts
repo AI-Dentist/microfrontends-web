@@ -1,4 +1,4 @@
-import { Component, InjectionToken, inject, signal } from '@angular/core';
+import { Component, InjectionToken, ViewEncapsulation, inject, signal } from '@angular/core';
 
 export interface OfflineEntryConfig {
   /** Public ERP endpoint used only for explicit online activation. */
@@ -24,9 +24,11 @@ type Workspace = {
 @Component({
   selector: 'erp-offline-workspace',
   standalone: true,
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: ['../../erp-styles.css', './offline-workspace.component.css'],
   template: `
-    <section class="offline-workspace" aria-labelledby="offline-title" [attr.data-state]="state().status" [attr.data-actor-verified]="state().actorVerified">
-      <h1 id="offline-title">Jornada offline</h1>
+    <section class="offline-workspace ws-erp" aria-labelledby="offline-title" [attr.data-state]="state().status" [attr.data-actor-verified]="state().actorVerified">
+      <header class="ws-page-heading"><div><p class="ws-breadcrumb">Espacio de trabajo / Sin conexión</p><h1 id="offline-title">Jornada offline</h1><p>Acceso local cifrado de este dispositivo, independiente de la sesión del servidor.</p></div></header>
       <p role="status">{{ statusText() }}</p>
       @if (message()) { <p role="alert">{{ message() }}</p> }
       @if (state().status === 'unconfigured') {
