@@ -29,10 +29,10 @@
         <h3 class="section-title">Citas Registradas</h3>
         <p v-if="!mlDisponible" role="status">ML no disponible. Las citas siguen disponibles sin predicción.</p>
         <p v-if="mlError" role="status">{{ mlError }}</p>
-        <p v-if="clusters?.datosSinteticos || clusters?.datosEntrenamientoSinteticos || citas.some(c => c.datosEntrenamientoSinteticos)">Datos sintéticos: apoyo operativo, no certeza clínica.</p>
-        <div data-cluster-summary aria-label="Segmentación de pacientes">
+        <p v-if="patientClusters?.synthetic || citas.some(c => c.datosEntrenamientoSinteticos)">Datos sintéticos: apoyo operativo, no certeza clínica.</p>
+        <div v-if="puedeVerSegmentos" data-cluster-summary aria-label="Segmentación de pacientes">
           <h4>Segmentación K-Means de pacientes</h4>
-          <span v-for="(count, label) in clusters?.pacientes?.distribucion" :key="label" class="badge">{{ label }}: {{ count }}</span>
+          <span v-for="(count, label) in patientClusters?.group?.distribucion" :key="label" class="badge">{{ label }}: {{ count }}</span>
         </div>
         <label><input type="checkbox" aria-label="Solo alto riesgo" v-model="soloAltoRiesgo" /> Solo alto riesgo</label>
         <div class="table-wrap"><table class="data-table">
@@ -44,7 +44,7 @@
               <th>Consultorio</th>
               <th>Paciente</th>
               <th>Estado</th>
-              <th>Riesgo y segmento ML</th>
+              <th>{{ puedeVerSegmentos ? 'Riesgo y segmento ML' : 'Riesgo ML' }}</th>
               <th>Acciones</th>
             </tr>
           </thead>
@@ -63,7 +63,7 @@
                   <p>{{ c.accionRecomendada }}</p>
                 </div>
                 <span v-else>Sin predicción</span>
-                <p class="ml-segment"><span class="ml-label">Segmento</span>{{ clusterDe('pacientes', 'paciente_id', c.paciente_id) }}</p>
+                <p v-if="puedeVerSegmentos" class="ml-segment"><span class="ml-label">Segmento</span>{{ clusterDe('pacientes', 'paciente_id', c.paciente_id) }}</p>
                 <details class="ml-details">
                   <summary>Detalles del análisis</summary>
                   <p v-if="c.featuresImputadas?.length" data-prediction-imputed>Variables imputadas: {{ displayFeatures(c.featuresImputadas) }}</p>
@@ -142,7 +142,7 @@
       <section v-if="tab === 'stock' && !cargando">
         <h3 class="section-title">Stock de Insumos Odontológicos</h3>
         <p v-if="mlError" role="status">{{ mlError }}</p>
-        <p v-if="clusters?.datosSinteticos || clusters?.datosEntrenamientoSinteticos">Datos sintéticos: agrupación operativa estimada.</p>
+        <p v-if="stockClusters?.synthetic">Datos sintéticos: agrupación operativa estimada.</p>
         <div class="card form-card">
           <h3>Registrar movimiento de stock</h3>
           <MovimientoForm :key="stockFormVersion" :stock="stock" :busy="enviando || stockBusy"
@@ -228,21 +228,45 @@ const horarios = ref([]);
 const stock = ref([]);
 const soloAltoRiesgo = ref(false);
 const mlDisponible = ref(true);
-const clusters = ref(null);
+const puedeVerSegmentos = ref(false);
+const patientClusters = ref(null);
+const stockClusters = ref(null);
 const mlError = ref('');
+let clusterRequest = 0;
+let stopPatientAccess;
 const citasFiltradas = computed(() => soloAltoRiesgo.value ? citas.value.filter(c => c.nivelRiesgo === 'ALTO') : citas.value);
-// Current MS3 names stock assignments `stock`; retain the previously published `insumos` alias.
-const clusterAssignment = (group, key, id) => (clusters.value?.[group] ?? (group === 'stock' ? clusters.value?.insumos : null))?.asignaciones?.find(item => item[key] === id);
+const clusterAssignment = (group, key, id) => (group === 'pacientes' ? patientClusters.value : stockClusters.value)
+  ?.group?.asignaciones?.find(item => item[key] === id);
 const clusterDe = (group, key, id) => clusterAssignment(group, key, id)?.cluster ?? 'Sin segmento';
 const patientSpending = pacienteId => resolvePatientSpending(clusterAssignment('pacientes', 'paciente_id', pacienteId));
+function setPatientAccess(allowed) {
+  if (!active || puedeVerSegmentos.value === (allowed === true)) return;
+  patientClusters.value = null;
+  puedeVerSegmentos.value = allowed === true;
+  // Regrant starts a fresh request, so earlier responses cannot restore patient state.
+  if (puedeVerSegmentos.value) void cargarClusters();
+}
 async function cargarClusters() {
   const service = ms3Service.value;
-  clusters.value = null; mlError.value = '';
+  const request = ++clusterRequest;
+  const requestedPatients = puedeVerSegmentos.value;
+  const current = () => active && service === ms3Service.value && request === clusterRequest;
+  mlError.value = '';
   try {
     const result = await service.getClusters();
-    if (active && service === ms3Service.value) clusters.value = result.data ?? result;
-  } catch (e) {
-    if (active && service === ms3Service.value) mlError.value = `ML no disponible: ${describeError(e)}`;
+    if (!current()) return;
+    const data = result.data ?? result;
+    const synthetic = data.datosSinteticos || data.datosEntrenamientoSinteticos;
+    // Retain the previously published `insumos` alias for stock only.
+    const stockGroup = data.stock ?? data.insumos;
+    stockClusters.value = stockGroup ? { group: stockGroup, synthetic } : null;
+    if (requestedPatients && puedeVerSegmentos.value && data.pacientes) {
+      const group = data.pacientes;
+      patientClusters.value = { group, synthetic: synthetic && !!(group.asignaciones?.length || Object.keys(group.distribucion ?? {}).length) };
+    }
+  } catch {
+    // A shared endpoint error may contain patient detail; show only availability.
+    if (current()) mlError.value = 'ML no disponible.';
   }
 }
 const catalogos = ref({ odontologos: [], consultorios: [], pacientes: [] });
@@ -425,12 +449,21 @@ async function guardarCita(payload) {
   }
 }
 
-onMounted(() => { cargarDatos(); cargarCatalogos(); cargarClusters(); });
+onMounted(() => {
+  cargarDatos(); cargarCatalogos();
+  stopPatientAccess = props.context?.subscribePatientSegmentation?.(setPatientAccess);
+  if (!puedeVerSegmentos.value) cargarClusters();
+});
 watch(ms3Service, cargarDatos);
-watch(ms3Service, cargarClusters);
+watch(ms3Service, () => {
+  patientClusters.value = null;
+  stockClusters.value = null;
+  cargarClusters();
+});
 watch(erpService, cargarCatalogos);
 onUnmounted(() => {
   active = false;
+  stopPatientAccess?.();
   ms3Service.value.retire();
   erpService.value?.retire();
 });

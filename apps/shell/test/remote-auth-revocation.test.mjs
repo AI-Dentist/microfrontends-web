@@ -48,7 +48,7 @@ async function sign(claims) {
   return input + '.' + Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key.privateKey, new TextEncoder().encode(input))).toString('base64url');
 }
 function fixture(remoteExtra = {}) {
-  let now = 1_000_000, tx, serial = 0, subject = 'same-person', rejectRefresh = false;
+  let now = 1_000_000, tx, serial = 0, subject = 'same-person', roles = ['ADMIN'], rejectRefresh = false;
   const storage = new Map(), mounts = [], states = [], navigations = [], timers = new Map();
   const auth = createAuthSession({ oidc, pageUrl: 'https://shell.example/', crypto, now: () => now,
     storage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
@@ -60,19 +60,19 @@ function fixture(remoteExtra = {}) {
       assert.equal(href, metadata.token_endpoint);
       if (rejectRefresh) throw Error('Synthetic rejection');
       const common = { iss: oidc.issuer, sub: subject, iat: now / 1000, exp: now / 1000 + 120, jti: String(++serial) };
-      const tokens = { token_type: 'Bearer', refresh_token: 'synthetic-refresh', access_token: await sign({ ...common, aud: oidc.apiAudiences, azp: oidc.clientId }), id_token: await sign({ ...common, aud: oidc.clientId, nonce: tx.nonce }) };
+      const tokens = { token_type: 'Bearer', refresh_token: 'synthetic-refresh', access_token: await sign({ ...common, aud: oidc.apiAudiences, azp: oidc.clientId, realm_access: { roles } }), id_token: await sign({ ...common, aud: oidc.clientId, nonce: tx.nonce }) };
       return { ok: true, json: async () => tokens };
     },
   });
   let nextMount = deferred(), navigationListener, unsubscribed = false;
-  const routerInstance = { url: '/erp', navigateByUrl: async path => { navigations.push(path); }, events: { pipe: () => ({ subscribe: fn => { navigationListener = fn; return { unsubscribe: () => { unsubscribed = true; } }; } }) } };
+  const routerInstance = { url: remoteExtra.basePath ?? '/erp', navigateByUrl: async path => { navigations.push(path); }, events: { pipe: () => ({ subscribe: fn => { navigationListener = fn; return { unsubscribe: () => { unsubscribed = true; } }; } }) } };
   const remote = { id: 'erp', basePath: '/erp', apiBaseUrl: 'https://api.example', entry: asModule(`
     export const contractVersion = 1;
     export const mount = (container, context) => globalThis.${bridge}.mount(container, context);
   `), ...remoteExtra };
   const root = { append() {} };
   const controls = { auth, runtime, states,
-    inject: token => token === 'auth' ? auth : token === 'config' ? { remotes: [remote] } : token === Router ? routerInstance : token === ActivatedRoute ? { snapshot: { data: { remoteId: 'erp' } } } : assert.fail('Unexpected injection'),
+    inject: token => token === 'auth' ? auth : token === 'config' ? { remotes: [remote] } : token === Router ? routerInstance : token === ActivatedRoute ? { snapshot: { data: { remoteId: remote.id } } } : assert.fail('Unexpected injection'),
     mount: (container, context) => {
       const completion = deferred(), started = nextMount; nextMount = deferred();
       const record = { context, container, completion, updates: [], unmounts: 0 };
@@ -86,7 +86,8 @@ function fixture(remoteExtra = {}) {
   globalThis.location = { origin: 'https://shell.example' };
   let page;
   return { auth, mounts, states, navigations, storage, timers,
-    async login(sub = 'same-person') { subject = sub; rejectRefresh = false; await auth.login('/erp'); await auth.callback(`${oidc.redirectUri}?code=synthetic&state=${tx.state}`); },
+    async login(sub = 'same-person') { subject = sub; rejectRefresh = false; await auth.login(remote.basePath); await auth.callback(`${oidc.redirectUri}?code=synthetic&state=${tx.state}`); },
+    async refreshRoles(next) { roles = next; await auth.refresh(); },
     async open() { const started = nextMount.promise; page = new ModulePage(); page.surface = { nativeElement: { attachShadow: () => root } }; page.ngAfterViewInit(); return started; },
     async retry() { const started = nextMount.promise; page.retry(); return started; },
     get page() { return page; },
@@ -135,6 +136,7 @@ test('navigation keeps the same mount token capability so remotes retain form st
     await f.login(); const mount = await f.open();
     mount.finish(); await f.drain();
     const initial = mount.context.getAccessToken;
+    assert.equal(Object.hasOwn(mount.context, 'subscribePatientSegmentation'), false);
     f.navigate(); await f.drain();
     const next = mount.updates.at(-1).getAccessToken;
     assert.equal(next === initial, true, 'navigation must not replace the token capability');
@@ -143,6 +145,47 @@ test('navigation keeps the same mount token capability so remotes retain form st
     assert.equal(initial() !== before, true, 'stable capability must read renewed token');
     await f.auth.logout();
     assert.equal(initial() === null && next() === null, true);
+  } finally { await f.cleanup(); }
+});
+
+test('S8/S9 operations sees verified permissions, not token identity; downgrade and regrant keep the mount', async () => {
+  const f = fixture({ id: 'operations', basePath: '/operations' });
+  try {
+    await f.login(); const mount = await f.open();
+    const values = [];
+    const subscribe = mount.context.subscribePatientSegmentation;
+    assert.equal(typeof subscribe, 'function');
+    const stop = subscribe(value => values.push(value));
+    assert.deepEqual(values, [true]);
+    mount.finish(); await f.drain();
+    await f.refreshRoles(['RECEPCIONISTA', 'ASISTENTE']);
+    assert.deepEqual(values, [true, false]);
+    assert.equal(mount.container.removed, false);
+    assert.equal(typeof mount.context.getAccessToken(), 'string');
+    await f.refreshRoles(['ASISTENTE']); assert.deepEqual(values, [true, false]);
+    await f.refreshRoles(['ODONTOLOGO']); assert.deepEqual(values, [true, false, true]);
+    f.navigate(); await f.drain();
+    assert.equal(mount.updates.at(-1).subscribePatientSegmentation, subscribe);
+    assert.equal(f.mounts.length, 1);
+    stop(); await f.refreshRoles(['RECEPCIONISTA']); assert.deepEqual(values, [true, false, true]);
+  } finally { await f.cleanup(); }
+});
+
+for (const reason of ['logout', 'subject change']) test(`S9 operations permission cannot revive after ${reason}`, async () => {
+  const f = fixture({ id: 'operations', basePath: '/operations' });
+  try {
+    await f.login(); const mount = await f.open();
+    const values = [];
+    const subscribe = mount.context.subscribePatientSegmentation;
+    assert.equal(typeof subscribe, 'function');
+    subscribe(value => values.push(value));
+    if (reason === 'logout') await f.auth.logout();
+    else await f.login('other-person');
+    assert.deepEqual(values, [true, false]);
+    assert.equal(mount.container.removed, true);
+    assert.equal(mount.context.getAccessToken() === null, true);
+    await f.login(); assert.deepEqual(values, [true, false]);
+    subscribe(value => values.push(value)); assert.deepEqual(values, [true, false, false]);
   } finally { await f.cleanup(); }
 });
 

@@ -62,7 +62,8 @@ test.after(() => {
   for (const key of globals) delete globalThis[key];
 });
 
-function host(t, { path = '/clinical/citas', roles = ['ADMIN'], serviceBaseUrls = { erp: ERP }, citaReplies = [], citas = [], mlDisponible = true, clusters = null, clusterStatus = 200 } = {}) {
+function host(t, { path = '/clinical/citas', roles = ['ADMIN'], serviceBaseUrls = { erp: ERP }, citaReplies = [], citas = [], mlDisponible = true, clusters = null, clusterStatus = 200, clusterReplies = [],
+  patientAccess = roles.some(role => role === 'ADMIN' || role === 'ODONTOLOGO') } = {}) {
   const calls = [];
   const state = { citas, citaReplies: [...citaReplies],
     insumos: [{ id: 'i-1', codigo: 'RES-01', nombre: 'Resina', stock_actual: 4, stock_minimo: 5,
@@ -76,7 +77,7 @@ function host(t, { path = '/clinical/citas', roles = ['ADMIN'], serviceBaseUrls 
     }
     const path = url.slice(MS3.length + 1);
     if (options.method === 'GET') {
-      if (path === 'ml/clusters') return reply(clusterStatus, clusters || { success: true, data: { pacientes: { distribucion: {}, asignaciones: [] }, insumos: { distribucion: {}, asignaciones: [] }, datosSinteticos: true } });
+      if (path === 'ml/clusters') return reply(clusterStatus, (await clusterReplies.shift()) ?? clusters ?? { success: true, data: { pacientes: { distribucion: {}, asignaciones: [] }, insumos: { distribucion: {}, asignaciones: [] }, datosSinteticos: true } });
       if (path === 'citas') return reply(200, { success: true, data: { citas: state.citas, mlDisponible }, citas: state.citas });
       if (path === 'horarios') return reply(200, { success: true, data: { horarios: [] }, horarios: [] });
       return reply(200, { success: true, data: { insumos: state.insumos }, insumos: state.insumos });
@@ -91,9 +92,20 @@ function host(t, { path = '/clinical/citas', roles = ['ADMIN'], serviceBaseUrls 
   const container = document.createElement('div');
   document.body.append(container);
   const token = jwt(roles);
-  const instance = remote.mount(container, { contractVersion: 1, basePath: '/clinical', path,
-    apiBaseUrl: MS3, ...(serviceBaseUrls ? { serviceBaseUrls } : {}), getAccessToken: () => token, onNavigate() {} });
-  return { calls, container, instance };
+  let patientListener;
+  const context = { contractVersion: 1, basePath: '/clinical', path,
+    apiBaseUrl: MS3, ...(serviceBaseUrls ? { serviceBaseUrls } : {}), getAccessToken: () => token, onNavigate() {},
+    ...(patientAccess === null ? {} : { subscribePatientSegmentation(listener) {
+      patientListener = listener;
+      listener(patientAccess);
+      return () => { patientListener = undefined; };
+    } }),
+  };
+  const instance = remote.mount(container, context);
+  return { calls, container, instance,
+    go: tab => instance.update({ ...context, path: `/clinical/${tab}` }),
+    setPatientAccess: allowed => { patientAccess = allowed; patientListener?.(allowed); },
+  };
 }
 
 function fill(container, selector, value, event = 'input') {
@@ -314,6 +326,62 @@ test('S10 empty patient provenance arrays preserve the cluster without inventing
   t.after(() => s.instance.unmount()); await settle();
   const row = s.container.querySelector('tbody tr'); assert.match(row.textContent, /Frecuente y Puntual/);
   for (const selector of ['[data-estimated]', '[data-prediction-imputed]', '[data-cluster-imputed]', '[data-cluster-estimated]']) assert.equal(row.querySelector(selector), null);
+});
+
+const privacyCita = { id: 'privacy', paciente_id: 'pa-uuid', estado: 'RESERVADA', nivelRiesgo: 'ALTO',
+  probabilidadNoShow: 0.8, featuresImputadas: ['edad'], accionRecomendada: 'Confirmar por teléfono' };
+const sensitiveClusters = integrityClusters(true);
+const stockOnlyClusters = { success: true, data: { ...sensitiveClusters.data,
+  pacientes: { distribucion: {}, asignaciones: [] },
+} };
+function assertNoPatientSegmentation(container) {
+  assert.equal(container.querySelector('[data-cluster-summary], .ml-segment, [data-spending], [data-cluster-imputed], [data-cluster-estimated]'), null);
+  assert.doesNotMatch(container.textContent, /segmento|Datos sintéticos|Frecuente y Puntual/i);
+  assert.match(container.querySelector('tbody').textContent, /ALTO.*80%.*Confirmar por teléfono/);
+  assert.match(container.querySelector('[data-prediction-imputed]').textContent, /Edad/);
+}
+
+test('S8 stock-only payload keeps rotation and no-show without patient UI', { skip }, async t => {
+  const s = host(t, { roles: ['RECEPCIONISTA'], clusters: stockOnlyClusters, citas: [privacyCita] });
+  t.after(() => s.instance.unmount());
+  await settle();
+  assertNoPatientSegmentation(s.container);
+  s.go('stock'); await settle();
+  assert.match(s.container.querySelector('tbody').textContent, /Alta Rotación Crítica.*Rotación estimada/);
+  assert.equal(s.calls.filter(c => c.url === `${MS3}/ml/clusters`).length, 1);
+});
+
+test('S8 a bearer hint alone cannot display patient data, even if MS3 sends it', { skip }, async t => {
+  const s = host(t, { roles: ['ADMIN'], patientAccess: null, clusters: sensitiveClusters, citas: [privacyCita] });
+  t.after(() => s.instance.unmount());
+  await settle();
+  assertNoPatientSegmentation(s.container);
+});
+
+test('S9 downgrade hides patient state without losing stock/no-show; regrant rejects an older response', { skip }, async t => {
+  const stale = Promise.withResolvers(), fresh = Promise.withResolvers();
+  const s = host(t, { roles: ['ODONTOLOGO'], citas: [privacyCita],
+    clusterReplies: [sensitiveClusters, stale.promise, fresh.promise], clusters: stockOnlyClusters });
+  t.after(() => { stale.resolve(stockOnlyClusters); fresh.resolve(stockOnlyClusters); s.instance.unmount(); });
+  await settle();
+  assert.match(s.container.querySelector('[data-cluster-summary]').textContent, /Frecuente y Puntual/);
+  assert.ok(s.container.querySelector('[data-spending]'));
+  s.setPatientAccess(false); await Promise.resolve();
+  assertNoPatientSegmentation(s.container);
+  s.go('stock'); await settle();
+  assert.match(s.container.querySelector('tbody').textContent, /Alta Rotación Crítica/);
+  s.go('citas'); await settle();
+  s.setPatientAccess(true); await settle();
+  s.setPatientAccess(false); await Promise.resolve();
+  assertNoPatientSegmentation(s.container);
+  s.setPatientAccess(true); await settle();
+  stale.resolve(sensitiveClusters); await settle();
+  assert.doesNotMatch(s.container.textContent, /Frecuente y Puntual|Datos sintéticos/);
+  assert.equal(s.container.querySelector('[data-spending]'), null);
+  fresh.resolve(sensitiveClusters); await settle();
+  assert.match(s.container.querySelector('[data-cluster-summary]').textContent, /Frecuente y Puntual/);
+  assert.ok(s.container.querySelector('[data-cluster-imputed]'));
+  assert.equal(s.calls.filter(c => c.url === `${MS3}/ml/clusters`).length, 3);
 });
 
 const spendingClusterPayload = patientOverrides => ({
