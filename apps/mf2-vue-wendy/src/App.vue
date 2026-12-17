@@ -55,18 +55,21 @@
               <td>{{ nombre('odontologos', c.odontologo_id) }}</td>
               <td>{{ nombre('consultorios', c.consultorio_id) }}</td>
               <td>{{ nombre('pacientes', c.paciente_id) }}</td>
-              <td><span class="badge">{{ c.estado }}</span></td>
-              <td>
-                <div v-if="mlDisponible && c.nivelRiesgo && c.probabilidadNoShow != null" data-risk :class="['badge', c.nivelRiesgo === 'ALTO' ? 'alerta' : 'ok']">
-                  {{ c.nivelRiesgo }} · {{ Math.round(c.probabilidadNoShow * 100) }}%
-                  <span v-if="c.featuresImputadas?.length" data-estimated class="badge">Estimated</span>
+              <td><span class="badge">{{ displayCode(c.estado) }}</span></td>
+              <td class="ml-cell">
+                <div class="ml-risk-summary" v-if="mlDisponible && c.nivelRiesgo && c.probabilidadNoShow != null" >
+                  <span data-risk :class="['badge', 'ml-risk-badge', c.nivelRiesgo === 'ALTO' ? 'alerta' : 'ok']">{{ c.nivelRiesgo }} · {{ Math.round(c.probabilidadNoShow * 100) }}%</span>
+                  <span v-if="c.featuresImputadas?.length" data-estimated class="badge ml-estimated">Estimado</span>
                   <p>{{ c.accionRecomendada }}</p>
-                  <p v-if="c.featuresImputadas?.length" data-prediction-imputed>Variables imputadas: {{ c.featuresImputadas.join(', ') }}</p>
                 </div>
                 <span v-else>Sin predicción</span>
-                <p>{{ clusterDe('pacientes', 'paciente_id', c.paciente_id) }}</p>
-                <p v-if="clusterAssignment('pacientes', 'paciente_id', c.paciente_id)?.featuresImputadas?.length" data-cluster-imputed>Variables imputadas: {{ clusterAssignment('pacientes', 'paciente_id', c.paciente_id).featuresImputadas.join(', ') }}</p>
-                <p v-if="clusterAssignment('pacientes', 'paciente_id', c.paciente_id)?.featuresEstimadas?.length" data-cluster-estimated>Variables estimadas: {{ clusterAssignment('pacientes', 'paciente_id', c.paciente_id).featuresEstimadas.join(', ') }}</p>
+                <p class="ml-segment"><span class="ml-label">Segmento</span>{{ clusterDe('pacientes', 'paciente_id', c.paciente_id) }}</p>
+                <details class="ml-details">
+                  <summary>Detalles del análisis</summary>
+                  <p v-if="c.featuresImputadas?.length" data-prediction-imputed>Variables imputadas: {{ displayFeatures(c.featuresImputadas) }}</p>
+
+                <p v-if="clusterAssignment('pacientes', 'paciente_id', c.paciente_id)?.featuresImputadas?.length" data-cluster-imputed>Variables imputadas: {{ displayFeatures(clusterAssignment('pacientes', 'paciente_id', c.paciente_id).featuresImputadas) }}</p>
+                <p v-if="clusterAssignment('pacientes', 'paciente_id', c.paciente_id)?.featuresEstimadas?.length" data-cluster-estimated>Variables estimadas: {{ displayFeatures(clusterAssignment('pacientes', 'paciente_id', c.paciente_id).featuresEstimadas) }}</p>
                 <div v-if="clusterAssignment('pacientes', 'paciente_id', c.paciente_id)" data-spending>
                   <p v-if="patientSpending(c.paciente_id).hasReal" data-spending-real>
                     Gasto real verificado: {{ patientSpending(c.paciente_id).realAmount }} Bs
@@ -78,6 +81,7 @@
                     Gasto no disponible
                   </p>
                 </div>
+                </details>
               </td>
               <td>
                 <CitaAcciones :cita="c" :stock="stock" :busy="enviando || stockBusy"
@@ -166,8 +170,8 @@
               <td>{{ item.unidad_medida }}</td>
               <td>
                 <span class="badge">{{ clusterDe('stock', 'insumo_id', item.id) }}</span>
-                <p v-if="clusterAssignment('stock', 'insumo_id', item.id)?.featuresImputadas?.length" data-cluster-imputed>Variables imputadas: {{ clusterAssignment('stock', 'insumo_id', item.id).featuresImputadas.join(', ') }}</p>
-                <p v-if="clusterAssignment('stock', 'insumo_id', item.id)?.featuresEstimadas?.length" data-cluster-estimated>Variables estimadas: {{ clusterAssignment('stock', 'insumo_id', item.id).featuresEstimadas.join(', ') }}</p>
+                <p v-if="clusterAssignment('stock', 'insumo_id', item.id)?.featuresImputadas?.length" data-cluster-imputed>Variables imputadas: {{ displayFeatures(clusterAssignment('stock', 'insumo_id', item.id).featuresImputadas) }}</p>
+                <p v-if="clusterAssignment('stock', 'insumo_id', item.id)?.featuresEstimadas?.length" data-cluster-estimated>Variables estimadas: {{ displayFeatures(clusterAssignment('stock', 'insumo_id', item.id).featuresEstimadas) }}</p>
               </td>
               <td>
                 <span :class="['badge', item.alerta_reposicion ? 'alerta' : 'ok']">
@@ -183,6 +187,7 @@
 </template>
 
 <script setup>
+import { displayCode, displayFeatures } from './display-labels.mjs';
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue';
 import { createMs3Service, createIntent, describeError, hasRole, listFrom, Ms3CapabilityError, toBackendDateTime } from './api/ms3Api.js';
 import { createErpCatalogService } from './api/erpCatalogApi.js';
@@ -434,6 +439,18 @@ onUnmounted(() => {
 <style src="./style.css"></style>
 
 <style scoped>
+/* ML summary stays compact; technical provenance is preserved in a native disclosure. */
+.ml-cell { min-width: 230px; max-width: 320px; vertical-align: top; }
+.ml-risk-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ml-risk-summary .ml-risk-badge { display: inline-flex; border-radius: var(--ws-radius-sm); white-space: nowrap; }
+.ml-risk-summary p { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; color: var(--ws-secondary); }
+.ml-estimated { color: var(--ws-secondary); background: var(--ws-muted-bg); }
+.ml-segment { margin: 10px 0; line-height: 1.5; font-size: 13px; overflow-wrap: anywhere; }
+.ml-label { display: block; color: var(--ws-secondary); font-size: 12px; font-weight: 600; }
+.ml-details { font-size: 12px; color: var(--ws-secondary); overflow-wrap: anywhere; }
+.ml-details summary { cursor: pointer; color: var(--ws-action); padding: 6px 0; font-weight: 600; }
+.ml-details summary:focus-visible { outline: 2px solid var(--ws-focus); outline-offset: 3px; }
+.ml-details p { margin: 8px 0; line-height: 1.5; }
 /* Layout only: colors, controls and states come from the scoped workspace layer in style.css. */
 .container { margin: 0 auto; }
 .header { margin-bottom: 24px; }

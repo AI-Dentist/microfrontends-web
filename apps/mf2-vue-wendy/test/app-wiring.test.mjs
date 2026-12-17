@@ -285,13 +285,13 @@ test('S10 marks only imputed appointment predictions Estimated and lists patient
     { ...base, id: 'observed-inputs', featuresImputadas: [] },
   ] }); t.after(() => s.instance.unmount()); await settle();
   const risks = s.container.querySelectorAll('[data-risk]'); assert.equal(risks.length, 2);
-  assert.equal(risks[0].querySelector('[data-estimated]').textContent, 'Estimated');
-  assert.match(risks[0].querySelector('[data-prediction-imputed]').textContent, /edad, anticipacionReserva/);
-  assert.equal(risks[1].querySelector('[data-estimated]'), null);
-  assert.equal(risks[1].querySelector('[data-prediction-imputed]'), null);
+  assert.equal(risks[0].closest('td').querySelector('[data-estimated]').textContent, 'Estimado');
+  assert.match(risks[0].closest('td').querySelector('[data-prediction-imputed]').textContent, /Edad, Anticipación de la reserva/);
+  assert.equal(risks[1].closest('td').querySelector('[data-estimated]'), null);
+  assert.equal(risks[1].closest('td').querySelector('[data-prediction-imputed]'), null);
   const row = risks[0].closest('tr');
-  assert.match(row.querySelector('[data-cluster-imputed]').textContent, /dias_promedio_entre_citas/);
-  assert.match(row.querySelector('[data-cluster-estimated]').textContent, /gasto_total_estimado/);
+  assert.match(row.querySelector('[data-cluster-imputed]').textContent, /Días promedio entre citas/);
+  assert.match(row.querySelector('[data-cluster-estimated]').textContent, /Gasto total estimado/);
   assert.match(s.container.textContent, /Datos sintéticos/);
   assert.deepEqual(s.calls.filter(c => c.url.startsWith(MS3)).map(c => c.url).sort(), ['citas', 'horarios', 'stock', 'ml/clusters'].map(path => `${MS3}/${path}`).sort());
   assert.ok(s.calls.every(c => c.method === 'GET' || c.url === ERP), 'display provenance never performs mutations');
@@ -300,8 +300,8 @@ for (const withFeatures of [true, false]) test(`S10 stock assignments show only 
   const s = host(t, { path: '/clinical/stock', clusters: integrityClusters(withFeatures) }); t.after(() => s.instance.unmount()); await settle();
   const row = s.container.querySelector('tbody tr'); assert.match(row.textContent, /Alta Rotación Crítica/);
   if (withFeatures) {
-    assert.match(row.querySelector('[data-cluster-imputed]').textContent, /consumo_mensual, costo_unitario, dias_reabastecimiento/);
-    assert.match(row.querySelector('[data-cluster-estimated]').textContent, /rotacion_estimada/);
+    assert.match(row.querySelector('[data-cluster-imputed]').textContent, /Consumo mensual, Costo unitario, Días de reabastecimiento/);
+    assert.match(row.querySelector('[data-cluster-estimated]').textContent, /Rotación estimada/);
   } else {
     assert.equal(row.querySelector('[data-cluster-imputed]'), null);
     assert.equal(row.querySelector('[data-cluster-estimated]'), null);
@@ -361,7 +361,7 @@ test('S2/S4 patient cluster spending shows verified real amount and estimated al
 
   const clusterEst = row.querySelector('[data-cluster-estimated]');
   assert.ok(clusterEst, 'featuresEstimadas badge preserved');
-  assert.match(clusterEst.textContent, /gasto_total_estimado/);
+  assert.match(clusterEst.textContent, /Gasto total estimado/);
 
   assert.equal(s.calls.filter(c => c.url === `${MS3}/ml/clusters`).length, 1, 'request count unchanged');
 });
