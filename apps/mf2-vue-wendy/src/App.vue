@@ -1,8 +1,8 @@
 <template>
-  <div class="container">
+  <div class="container ws-operations">
     <header class="header">
-      <h1>Microfrontend MF2 — Agenda, Horarios y Stock</h1>
-      <p class="subtitle">Conectado a MS3 (Agenda y Stock)</p>
+      <h1>Agenda, horarios y stock</h1>
+      <p class="subtitle">Citas, disponibilidad de consultorios e inventario de insumos (servicio de agenda y stock).</p>
     </header>
 
     <!-- Navegación entre módulos -->
@@ -35,7 +35,7 @@
           <span v-for="(count, label) in clusters?.pacientes?.distribucion" :key="label" class="badge">{{ label }}: {{ count }}</span>
         </div>
         <label><input type="checkbox" aria-label="Solo alto riesgo" v-model="soloAltoRiesgo" /> Solo alto riesgo</label>
-        <table class="data-table">
+        <div class="table-wrap"><table class="data-table">
           <thead>
             <tr>
               <th>ID</th>
@@ -91,7 +91,7 @@
               <td colspan="8" class="text-center">No hay citas agendadas</td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </section>
 
       <!-- TAB 2: HORARIOS -->
@@ -104,7 +104,7 @@
           <p v-if="mensajeExito" class="success-msg">{{ mensajeExito }}</p>
         </div>
         <p v-else class="read-only">Los horarios son de solo lectura: crear o modificar horarios requiere el rol ADMIN.</p>
-        <table class="data-table">
+        <div class="table-wrap"><table class="data-table">
           <thead>
             <tr>
               <th>Código</th>
@@ -131,7 +131,7 @@
               </td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </section>
 
       <!-- TAB 3: STOCK -->
@@ -145,7 +145,7 @@
             @registrar="registrarMovimiento" />
           <p v-if="mensajeExito" class="success-msg">{{ mensajeExito }}</p>
         </div>
-        <table class="data-table">
+        <div class="table-wrap"><table class="data-table">
           <thead>
             <tr>
               <th>Código</th>
@@ -176,7 +176,7 @@
               </td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </section>
     </main>
   </div>
@@ -431,150 +431,28 @@ onUnmounted(() => {
 });
 </script>
 
+<style src="./style.css"></style>
+
 <style scoped>
-.container {
-  max-width: 1050px;
-  margin: 30px auto;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  color: #1e293b;
-  padding: 0 20px;
-}
-.header {
-  text-align: center;
-  margin-bottom: 25px;
-}
-.header h1 {
-  margin: 0;
-  font-size: 26px;
-  color: #0f172a;
-}
-.subtitle {
-  color: #64748b;
-  font-size: 14px;
-  margin-top: 6px;
-}
-.tabs {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 25px;
-  border-bottom: 2px solid #e2e8f0;
-  padding-bottom: 8px;
-}
-.tabs button {
-  padding: 10px 18px;
-  border: none;
-  background: #f1f5f9;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  transition: all 0.2s ease;
-  color: #475569;
-}
-.tabs button.active {
-  background: #2563eb;
-  color: white;
-}
-.card {
-  background: white;
-  padding: 20px;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.04);
-  margin-bottom: 25px;
-}
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 15px;
-  align-items: flex-end;
-}
-.form-group label {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-  margin-bottom: 5px;
-  color: #475569;
-}
-.form-group input {
-  width: 100%;
-  padding: 8px 12px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  box-sizing: border-box;
-}
-.btn-primary {
-  width: 100%;
-  padding: 10px;
-  background: #10b981;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-.btn-primary:hover {
-  background: #059669;
-}
-.success-msg {
-  color: #059669;
-  font-weight: 600;
-  margin-top: 12px;
-  margin-bottom: 0;
-}
-.section-title {
-  margin: 20px 0 10px 0;
-  font-size: 18px;
-  color: #334155;
-}
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: white;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid #e2e8f0;
-}
-.data-table th, .data-table td {
-  padding: 12px 16px;
-  text-align: left;
-  border-bottom: 1px solid #e2e8f0;
-}
-.data-table th {
-  background-color: #f8fafc;
-  color: #475569;
-  font-weight: 600;
-}
-.badge {
-  padding: 4px 10px;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 600;
-  background: #e2e8f0;
-}
-.badge.disponible, .badge.ok {
-  background: #dcfce7;
-  color: #166534;
-}
-.badge.alerta, .badge.ocupado {
-  background: #fee2e2;
-  color: #991b1b;
-}
-.loading, .text-center {
-  text-align: center;
-  padding: 20px;
-  color: #64748b;
-}
-.read-only {
-  color: #64748b;
-  font-size: 14px;
-}
-.error {
-  background: #fee2e2;
-  color: #991b1b;
-  padding: 15px;
-  border-radius: 8px;
-  margin-bottom: 20px;
-}
+/* Layout only: colors, controls and states come from the scoped workspace layer in style.css. */
+.container { margin: 0 auto; }
+.header { margin-bottom: 24px; }
+.header h1 { margin: 0; font-size: 24px; line-height: 1.18; letter-spacing: -.24px; }
+.subtitle { font-size: 14px; margin: 8px 0 0; }
+.tabs { display: flex; margin-bottom: 24px; }
+.tabs button { padding: 10px 18px; font-weight: 600; }
+.card { margin-bottom: 24px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: flex-end; }
+.form-group label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.form-group input { width: 100%; }
+.btn-primary { width: 100%; }
+.success-msg { font-weight: 600; margin: 12px 0 0; }
+.section-title { margin: 24px 0 12px; font-size: 17px; }
+.data-table { width: 100%; font-size: 14px; }
+.data-table th, .data-table td { padding: 12px 16px; text-align: left; }
+.data-table th { font-weight: 600; }
+.badge { padding: 4px 10px; font-size: 12px; font-weight: 600; }
+.loading, .text-center { text-align: center; padding: 24px; color: var(--ws-secondary); }
+.read-only { font-size: 14px; }
+.error { padding: 12px 16px; border: 1px solid var(--ws-danger-line); border-radius: var(--ws-radius); margin-bottom: 20px; }
 </style>

@@ -6,22 +6,22 @@
     <button :disabled="busy" @click="modo = modo === 'completar' ? null : 'completar'">Completar</button>
 
     <form v-if="modo === 'reprogramar'" class="panel" @submit.prevent="reprogramar">
-      <input type="datetime-local" v-model="nuevaFecha" required />
+      <input aria-label="Nueva fecha y hora" type="datetime-local" v-model="nuevaFecha" required />
       <button type="submit" :disabled="busy">Confirmar nueva fecha</button>
     </form>
 
     <form v-if="modo === 'completar'" class="panel" @submit.prevent="completar">
       <p class="hint">El stock solo se descuenta de los insumos que liste aquí; sin insumos, la cita se completa sin tocar el inventario.</p>
       <div v-for="(fila, i) in insumos" :key="i" class="fila">
-        <select v-model="fila.insumo_id" required>
+        <select aria-label="Insumo" v-model="fila.insumo_id" required>
           <option value="" disabled>Insumo</option>
           <option v-for="item in stock" :key="item.id" :value="item.id">{{ item.codigo }} — {{ item.nombre }} ({{ item.stock_actual }})</option>
         </select>
-        <input type="number" min="1" step="1" v-model.number="fila.cantidad" required />
+        <input aria-label="Cantidad" type="number" min="1" step="1" v-model.number="fila.cantidad" required />
         <button type="button" @click="insumos.splice(i, 1)">Quitar</button>
       </div>
       <button type="button" @click="insumos.push({ insumo_id: '', cantidad: 1 })">Agregar insumo</button>
-      <input v-model="motivo" placeholder="Motivo (opcional)" />
+      <input aria-label="Motivo" v-model="motivo" placeholder="Motivo (opcional)" />
       <button type="submit" :disabled="busy">Confirmar finalización</button>
     </form>
   </div>

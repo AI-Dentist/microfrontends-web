@@ -1,0 +1,37 @@
+@import './workspace-tokens.css';
+
+.ws-operations.container { max-width: var(--ws-content-max); margin: 0 auto; padding: 24px 20px; font: 16px/1.45 var(--ws-font); color: var(--ws-ink); background: var(--ws-app); color-scheme: light; }
+.ws-operations *, .ws-operations *::before, .ws-operations *::after { box-sizing: border-box; }
+.ws-operations .header { text-align: left; margin-bottom: 24px; }
+.ws-operations .header h1 { font-size: 24px; color: var(--ws-ink); }
+.ws-operations .subtitle, .ws-operations .read-only, .ws-operations .hint { color: var(--ws-secondary); }
+.ws-operations .tabs { flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--ws-line); padding: 0; }
+.ws-operations .tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; color: var(--ws-secondary); }
+.ws-operations .tabs button.active { background: transparent; color: var(--ws-action); border-bottom-color: var(--ws-action); }
+.ws-operations .card { padding: 24px; background: var(--ws-surface); border: 1px solid var(--ws-line); border-radius: var(--ws-radius-lg); box-shadow: var(--ws-shadow-card); }
+.ws-operations .form-card h3 { margin-top: 0; }
+.ws-operations .section-title { color: var(--ws-ink); }
+.ws-operations .table-wrap { width: 100%; overflow-x: auto; padding: 4px; }
+.ws-operations .data-table { min-width: 760px; border-collapse: collapse; background: var(--ws-surface); box-shadow: none; }
+.ws-operations .data-table th, .ws-operations .data-table td { border-bottom: 1px solid var(--ws-line); }
+.ws-operations .data-table th { background: var(--ws-app); color: var(--ws-secondary); }
+.ws-operations .data-table tbody tr:hover { background: var(--ws-app); }
+.ws-operations .badge { display: inline-block; border: 1px solid var(--ws-line); border-radius: 9999px; background: var(--ws-muted-bg); color: var(--ws-secondary); }
+.ws-operations .badge.disponible, .ws-operations .badge.ok { background: var(--ws-success-bg); color: var(--ws-success); border-color: var(--ws-success-line); }
+.ws-operations .badge.alerta, .ws-operations .badge.ocupado { background: var(--ws-warning-bg); color: var(--ws-warning); border-color: var(--ws-warning-line); }
+.ws-operations .success-msg { color: var(--ws-success); }
+.ws-operations .error, .ws-operations .catalog-error { color: var(--ws-danger); background: var(--ws-danger-bg); }
+.ws-operations .form-grid { gap: 20px; }
+.ws-operations .form-group label { color: var(--ws-secondary); }
+.ws-operations input:not([type='checkbox']), .ws-operations select, .ws-operations textarea { min-height: var(--ws-control-height); min-width: 0; max-width: 100%; padding: 10px 14px; border: 1px solid var(--ws-border-strong); border-radius: var(--ws-radius); color: var(--ws-ink); background: var(--ws-surface); font: inherit; }
+.ws-operations input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--ws-action); }
+.ws-operations button { min-height: var(--ws-control-height); max-width: 100%; padding: 10px 16px; border: 1px solid var(--ws-border-strong); border-radius: var(--ws-radius); color: var(--ws-secondary); background: var(--ws-muted-bg); font: 600 14px var(--ws-font); cursor: pointer; }
+.ws-operations button:hover { background: var(--ws-line); }
+.ws-operations .btn-primary, .ws-operations .panel button[type='submit'] { background: var(--ws-action); border-color: var(--ws-action); color: var(--ws-surface); }
+.ws-operations .btn-primary:hover, .ws-operations .panel button[type='submit']:hover { background: var(--ws-action-hover); }
+.ws-operations button:disabled { cursor: not-allowed; opacity: .6; }
+.ws-operations :focus-visible { outline: 3px solid var(--ws-focus); outline-offset: 3px; }
+.ws-operations .panel { background: var(--ws-app); }
+@media (max-width: 1100px) { .ws-operations .form-grid { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); } }
+@media (max-width: 760px) { .ws-operations.container { padding: 20px 16px; } .ws-operations .card { padding: 16px; } .ws-operations .form-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .ws-operations *, .ws-operations *::before, .ws-operations *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

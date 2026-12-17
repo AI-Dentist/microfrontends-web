@@ -3,32 +3,32 @@
     <p v-if="hosted && catalogError" class="catalog-error">{{ catalogError }}</p>
     <div class="form-group">
       <label>Paciente:</label>
-      <select v-if="hosted" v-model="cita.paciente_id" required>
+      <select aria-label="Paciente" v-if="hosted" v-model="cita.paciente_id" required>
         <option value="" disabled>Seleccione un paciente</option>
         <option v-for="p in catalogos.pacientes" :key="p.id" :value="p.id">{{ p.label }}</option>
       </select>
-      <input v-else v-model="cita.paciente_id" required placeholder="Ej: pac-001" />
-      <input v-if="hosted" class="search" placeholder="Buscar paciente" @change="$emit('buscar-pacientes', $event.target.value)" />
+      <input aria-label="Paciente" v-else v-model="cita.paciente_id" required placeholder="Ej: pac-001" />
+      <input aria-label="Buscar paciente" v-if="hosted" class="search" placeholder="Buscar paciente" @change="$emit('buscar-pacientes', $event.target.value)" />
     </div>
     <div class="form-group">
       <label>Odontólogo:</label>
-      <select v-if="hosted" v-model="cita.odontologo_id" required>
+      <select aria-label="Odontólogo" v-if="hosted" v-model="cita.odontologo_id" required>
         <option value="" disabled>Seleccione un odontólogo</option>
         <option v-for="o in catalogos.odontologos" :key="o.id" :value="o.id">{{ o.label }}</option>
       </select>
-      <input v-else v-model="cita.odontologo_id" required placeholder="Ej: odo-123" />
+      <input aria-label="Odontólogo" v-else v-model="cita.odontologo_id" required placeholder="Ej: odo-123" />
     </div>
     <div class="form-group">
       <label>Consultorio:</label>
-      <select v-if="hosted" v-model="cita.consultorio_id" required>
+      <select aria-label="Consultorio" v-if="hosted" v-model="cita.consultorio_id" required>
         <option value="" disabled>Seleccione un consultorio</option>
         <option v-for="c in catalogos.consultorios" :key="c.id" :value="c.id">{{ c.label }}</option>
       </select>
-      <input v-else v-model="cita.consultorio_id" required placeholder="Ej: con-01" />
+      <input aria-label="Consultorio" v-else v-model="cita.consultorio_id" required placeholder="Ej: con-01" />
     </div>
     <div class="form-group">
       <label>Fecha y Hora:</label>
-      <input type="datetime-local" v-model="cita.fecha_hora" required />
+      <input aria-label="Fecha y hora" type="datetime-local" v-model="cita.fecha_hora" required />
     </div>
     <div class="form-action">
       <button type="submit" class="btn-primary" :disabled="enviando || (hosted && !!catalogError)">

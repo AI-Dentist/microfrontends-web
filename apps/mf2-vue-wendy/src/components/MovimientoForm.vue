@@ -2,26 +2,26 @@
   <form @submit.prevent="registrar" class="form-grid">
     <div class="form-group">
       <label>Insumo:</label>
-      <select v-model="mov.insumo_id" :disabled="locked" required>
+      <select aria-label="Insumo" v-model="mov.insumo_id" :disabled="locked" required>
         <option value="" disabled>Seleccione un insumo</option>
         <option v-for="item in stock" :key="item.id" :value="item.id">{{ item.codigo }} — {{ item.nombre }}</option>
       </select>
     </div>
     <div class="form-group">
       <label>Tipo de movimiento:</label>
-      <select v-model="mov.tipo_movimiento" :disabled="locked" required>
+      <select aria-label="Tipo de movimiento" v-model="mov.tipo_movimiento" :disabled="locked" required>
         <option v-for="tipo in tipos" :key="tipo" :value="tipo">{{ tipo }}</option>
       </select>
     </div>
     <div v-if="mov.tipo_movimiento === 'AJUSTE'" class="form-group">
       <label>Dirección del ajuste:</label>
-      <select v-model="mov.direccion" :disabled="locked">
+      <select aria-label="Dirección del ajuste" v-model="mov.direccion" :disabled="locked">
         <option value="INCREMENTO">INCREMENTO</option>
         <option value="DECREMENTO">DECREMENTO</option>
       </select>
     </div>
-    <div class="form-group"><label>Cantidad:</label><input type="number" min="1" step="1" v-model.number="mov.cantidad" :disabled="locked" required /></div>
-    <div class="form-group"><label>Motivo:</label><input v-model="mov.motivo" :disabled="locked" required /></div>
+    <div class="form-group"><label>Cantidad:</label><input aria-label="Cantidad" type="number" min="1" step="1" v-model.number="mov.cantidad" :disabled="locked" required /></div>
+    <div class="form-group"><label>Motivo:</label><input aria-label="Motivo" v-model="mov.motivo" :disabled="locked" required /></div>
     <div class="form-action">
       <button type="submit" class="btn-primary" :disabled="locked">Registrar movimiento</button>
     </div>

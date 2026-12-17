@@ -3,24 +3,24 @@
     <p v-if="hosted && catalogError" class="catalog-error">{{ catalogError }}</p>
     <div class="form-group">
       <label>Odontólogo:</label>
-      <select v-if="hosted" v-model="horario.odontologo_id" required>
+      <select aria-label="Odontólogo" v-if="hosted" v-model="horario.odontologo_id" required>
         <option value="" disabled>Seleccione un odontólogo</option>
         <option v-for="o in catalogos.odontologos" :key="o.id" :value="o.id">{{ o.label }}</option>
       </select>
-      <input v-else v-model="horario.odontologo_id" required placeholder="UUID del odontólogo" />
+      <input aria-label="Odontólogo" v-else v-model="horario.odontologo_id" required placeholder="UUID del odontólogo" />
     </div>
     <div class="form-group">
       <label>Consultorio:</label>
-      <select v-if="hosted" v-model="horario.consultorio_id" required>
+      <select aria-label="Consultorio" v-if="hosted" v-model="horario.consultorio_id" required>
         <option value="" disabled>Seleccione un consultorio</option>
         <option v-for="c in catalogos.consultorios" :key="c.id" :value="c.id">{{ c.label }}</option>
       </select>
-      <input v-else v-model="horario.consultorio_id" required placeholder="UUID del consultorio" />
+      <input aria-label="Consultorio" v-else v-model="horario.consultorio_id" required placeholder="UUID del consultorio" />
     </div>
-    <div class="form-group"><label>Especialidad:</label><input v-model="horario.especialidad" required /></div>
-    <div class="form-group"><label>Fecha:</label><input type="date" v-model="horario.fecha" required /></div>
-    <div class="form-group"><label>Desde:</label><input type="time" v-model="horario.hora_inicio" required /></div>
-    <div class="form-group"><label>Hasta:</label><input type="time" v-model="horario.hora_fin" required /></div>
+    <div class="form-group"><label>Especialidad:</label><input aria-label="Especialidad" v-model="horario.especialidad" required /></div>
+    <div class="form-group"><label>Fecha:</label><input aria-label="Fecha" type="date" v-model="horario.fecha" required /></div>
+    <div class="form-group"><label>Desde:</label><input aria-label="Desde" type="time" v-model="horario.hora_inicio" required /></div>
+    <div class="form-group"><label>Hasta:</label><input aria-label="Hasta" type="time" v-model="horario.hora_fin" required /></div>
     <div class="form-group"><label><input type="checkbox" v-model="horario.disponible" /> Disponible</label></div>
     <div class="form-action">
       <button type="submit" class="btn-primary" :disabled="busy || (hosted && !!catalogError)">Crear horario</button>
