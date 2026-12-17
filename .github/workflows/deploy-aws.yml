@@ -5,12 +5,11 @@ permissions:
   contents: read
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Verify exact main ref
         shell: bash
-        run: test "$GITHUB_REF" = refs/heads/main
+        run: test "$GITHUB_REF" = refs/heads/main || { echo 'Deployment requires the main branch.' >&2; exit 1; }
       - name: Deploy over SSH
         env:
           AWS_SSH_KEY: ${{ secrets.AWS_SSH_KEY }}
