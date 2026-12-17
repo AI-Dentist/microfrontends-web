@@ -95,6 +95,7 @@ test('Azure nginx serves SPA routes, explicit unavailable Clinical, no-store man
 });
 test('Azure CI uses dedicated key and public repo fast-forward deploy including orphan removal', () => {
   const workflow = read('.github/workflows/deploy-azure.yml');
-  for (const value of ['branches: [main, master]', 'workflow_dispatch:', 'secrets.AZURE_SSH_KEY', 'chmod 600', 'ssh-keyscan', 'StrictHostKeyChecking=yes', 'BatchMode=yes', 'azureuser@20.83.242.208', 'cd /home/azureuser/deploy/microfrontends-web && git pull --ff-only && docker compose up -d --build --remove-orphans']) assert.ok(workflow.includes(value), value);
+  assert.match(workflow, /^on:\r?\n  workflow_dispatch:\s*\r?\n\S/m);
+  for (const value of ['Verify exact main ref', 'workflow_dispatch:', 'secrets.AZURE_SSH_KEY', 'chmod 600', 'ssh-keyscan', 'StrictHostKeyChecking=yes', 'BatchMode=yes', 'azureuser@20.83.242.208', 'cd /home/azureuser/deploy/microfrontends-web && git pull --ff-only && docker compose up -d --build --remove-orphans']) assert.ok(workflow.includes(value), value);
   assert.doesNotMatch(workflow, /StrictHostKeyChecking=no|rsync|\.pem/);
 });

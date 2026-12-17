@@ -1,7 +1,5 @@
 name: Deploy Azure frontends
 on:
-  push:
-    branches: [main, master]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,9 +8,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Verify exact main ref
+        shell: bash
+        run: test "$GITHUB_REF" = refs/heads/main
       - name: Deploy over SSH
         env:
           AZURE_SSH_KEY: ${{ secrets.AZURE_SSH_KEY }}

@@ -6,7 +6,7 @@ The Azure edge terminates TLS at `https://20-83-242-208.sslip.io`. This reposito
 
 1. Place this public repository at `/home/azureuser/deploy/microfrontends-web` and create/connect `dental-net` to the edge.
 2. Copy the approved non-secret `deploy/azure/env.template` to root `.env` on that server; it only selects `COMPOSE_FILE=deploy/azure/compose.yml`. Root `.env` is ignored by Git and Docker. Template naming follows deploy-contract decision L7, not `.env.example`.
-3. Configure GitHub Actions secret `AZURE_SSH_KEY` using the dedicated CI key, never an administrator private key. The public-repo workflow runs `git pull --ff-only && docker compose up -d --build --remove-orphans` from the deployment root on push to main/master or workflow_dispatch.
+3. Configure GitHub Actions secret `AZURE_SSH_KEY` using the dedicated CI key, never an administrator private key. The public-repo workflow runs `git pull --ff-only && docker compose up -d --build --remove-orphans` from the deployment root only on manual dispatch from `main`.
 4. Preserve `/remotes/erp/*` to `mf-erp-web:80`; route other frontend requests to `shell-web:80`. `/api/*` and `/mcp` belong to the Gateway, not the static containers. Only the edge publishes 80/443.
 
 ## Build-time production manifest
@@ -33,4 +33,4 @@ docker build -f deploy/azure/Dockerfile --target mf-erp-web -t dental-mf-erp-web
 
 Verify internal `/health`, the public manifest, entry, actual hashed CSS, JS/WASM assets and real missing-file errors. Images copy complete outputs (chunks, workers, fonts and WASM), not only entrypoints. The root Docker context excludes local dependencies/caches, credentials and secret paths.
 
-The workflow scans the SSH host key then uses strict checking against that scan; the initial scan is trust-on-first-scan, not independent host identity proof. Coordinate host identity and CI permissions separately. Pushes trigger deployment, but this repository work does not itself bootstrap or inspect a live server. Retain prior images/artifacts for rollback; fixed-path redeployments can require a fresh browser session and coordinated shell/ERP rollout.
+The workflow scans the SSH host key then uses strict checking against that scan; the initial scan is trust-on-first-scan, not independent host identity proof. Coordinate host identity and CI permissions separately. Pushes do not trigger deployment, but this repository work does not itself bootstrap or inspect a live server. Retain prior images/artifacts for rollback; fixed-path redeployments can require a fresh browser session and coordinated shell/ERP rollout.

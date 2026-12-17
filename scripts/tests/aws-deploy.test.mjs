@@ -38,6 +38,6 @@ test('AWS compose declares the isolated frontend and external network', () => {
 
 test('AWS workflow uses a dedicated SSH key and strict host verification', () => {
   const workflow = read('.github/workflows/deploy-aws.yml');
-  for (const pattern of [/workflow_dispatch:/, /branches:\s*\[main, master\]/, /contents:\s*read/, /AWS_SSH_KEY:\s*\$\{\{ secrets\.AWS_SSH_KEY \}\}/, /umask 077/, /chmod 600/, /ssh-keyscan/, /StrictHostKeyChecking=yes/, /BatchMode=yes/, /trap .* EXIT/, /cd \/home\/ubuntu\/deploy\/microfrontends-web && git pull --ff-only && docker compose up -d --build --remove-orphans/]) assert.match(workflow, pattern);
+  for (const pattern of [/workflow_dispatch:/, /^on:\r?\n  workflow_dispatch:\s*\r?\n\S/m, /Verify exact main ref/, /contents:\s*read/, /AWS_SSH_KEY:\s*\$\{\{ secrets\.AWS_SSH_KEY \}\}/, /umask 077/, /chmod 600/, /ssh-keyscan/, /StrictHostKeyChecking=yes/, /BatchMode=yes/, /trap .* EXIT/, /cd \/home\/ubuntu\/deploy\/microfrontends-web && git pull --ff-only && docker compose up -d --build --remove-orphans/]) assert.match(workflow, pattern);
   assert.doesNotMatch(workflow, /StrictHostKeyChecking=no|admin[_-]?key/i);
 });

@@ -1,13 +1,16 @@
 name: Deploy GCP frontend
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
+      - name: Verify exact main ref
+        shell: bash
+        run: test "$GITHUB_REF" = refs/heads/main
       - name: Deploy over SSH
         env:
           GCP_SSH_KEY: ${{ secrets.GCP_SSH_KEY }}

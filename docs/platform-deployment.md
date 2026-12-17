@@ -11,7 +11,7 @@ The coordinated HTTPS deployment uses [Azure Shell/ERP](azure-frontend-deploymen
 
 ## GCP clinical remote
 
-The `docker.io/dental/mf3-react-henry:prod` image listens on port 8080 and serves `/remotes/clinical/remote.js`, `/remotes/clinical/remote.css` and their assets; `/health` returns 200. It sends `Access-Control-Allow-Origin: https://20-83-242-208.sslip.io`; the GCP edge must not add a second Access-Control-Allow-Origin. Nginx default ETag and Last-Modified apply, with no Cache-Control header. The GCP workflow deploys on pushes to main using `GCP_SSH_KEY`, imports the image into K3s and restarts the deployment.
+The `docker.io/dental/mf3-react-henry:prod` image listens on port 8080 and serves `/remotes/clinical/remote.js`, `/remotes/clinical/remote.css` and their assets; `/health` returns 200. It sends `Access-Control-Allow-Origin: https://20-83-242-208.sslip.io`; the GCP edge must not add a second Access-Control-Allow-Origin. Nginx default ETag and Last-Modified apply, with no Cache-Control header. The GCP workflow deploys only on manual dispatch from `main` using `GCP_SSH_KEY`, imports the image into K3s and restarts the deployment.
 
 The shell selects `https://35-237-1-132.sslip.io/remotes/clinical/` and OIDC issuer `https://auth.35-237-1-132.sslip.io/realms/dental-erp`, client `mf-erp`, scopes `openid profile`, and audiences `ms-erp`, `ms2-clinico-ia`, `ms3-agenda-stock`. Register the exact callback `https://20-83-242-208.sslip.io/auth/callback` and post-logout URI `https://20-83-242-208.sslip.io/` for that client in the realm.
 
