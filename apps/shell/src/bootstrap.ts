@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, HostListener, inject, InjectionToken, signal, ViewChild } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, HostListener, inject, InjectionToken, Injector, signal, ViewChild } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { NavigationStart, provideRouter, Router, RouterLink, RouterOutlet, Routes, withNavigationErrorHandler } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -16,8 +16,11 @@ import { activeLink, groups } from './workspace-nav.mjs';
   <ul class="module-cards">
     <li class="state-card"><h2><a routerLink="/erp">Gestión ERP</a></h2><p>Resumen, indicadores, cobros, catálogos y agente de reportes.</p></li>
     <li class="state-card"><h2><a routerLink="/operations">Operaciones</a></h2><p>Agenda de citas, horarios e inventario.</p></li>
-    <li class="state-card"><h2><a routerLink="/clinical">Clínica</a></h2><p>Atención clínica, historias, odontograma y estudios.</p></li></ul>` })
-class Home {}
+    <li class="state-card"><h2><a routerLink="/clinical">Clínica</a></h2><p>Atención clínica, historias, odontograma y estudios.</p></li></ul>
+  @if (!auth.authenticated()) {
+    <p><a routerLink="/offline/erp">Trabajo sin conexión</a></p>
+  }` })
+class Home { readonly auth = inject(AuthService); }
 @Component({ standalone: true, imports: [RouterLink], template: '<section class="state-card"><h1>Página no encontrada</h1><p>Esta dirección no está disponible.</p><a routerLink="/">Volver al inicio</a></section>' })
 class Missing {}
 
@@ -60,17 +63,24 @@ const ROUTE_FACTORY = new InjectionToken<() => Routes>('platform route factory')
   selector: 'platform-shell', standalone: true,
   imports: [RouterLink, RouterOutlet],
   template: `
-    <a class="skip-link" href="#main">Skip to content</a>
+    <a class="skip-link" href="#main" [attr.inert]="drawerOpen() ? '' : null">Skip to content</a>
     <div class="shell" [class.nav-closed]="!navOpen()" [class.signed-out]="!auth.authenticated()">
       @if (auth.authenticated()) {
-        @if (navOpen()) { <button class="scrim" aria-label="Cerrar menú" (click)="closeNav()"></button> }
-        <aside class="sidebar" id="workspace-sidebar" [attr.inert]="navOpen() ? null : ''">
-          <a class="brand" routerLink="/"><span class="brand-mark" aria-hidden="true">✚</span><strong>Clínica dental</strong></a>
+        @if (drawerOpen()) { <div class="scrim" aria-hidden="true" (click)="closeNav()"></div> }
+        <aside #sidebar class="sidebar" id="workspace-sidebar" [attr.inert]="navOpen() ? null : ''"
+            [attr.role]="drawerOpen() ? 'dialog' : null" [attr.aria-modal]="drawerOpen() ? 'true' : null"
+            [attr.aria-label]="drawerOpen() ? 'Menú' : null" (keydown)="onDrawerKeydown($event)">
+          <div class="sidebar-heading">
+            @if (mobile()) {
+              <button #drawerClose class="drawer-close" type="button" aria-label="Cerrar menú" (click)="closeNav()">×</button>
+            }
+            <a class="brand" routerLink="/" (click)="closeMobileNav()"><span class="brand-mark" aria-hidden="true">✚</span><strong>Clínica dental</strong></a>
+          </div>
           <nav aria-label="Aplicaciones">
             @for (group of groups; track group.label) {
               <section><h2 class="nav-label">{{group.label}}</h2>
                 @for (link of group.links; track link.path) {
-                  <a #navLink [routerLink]="link.path" [attr.aria-current]="current()?.path === link.path ? 'page' : null" (click)="closeMobileNav()">
+                  <a [routerLink]="link.path" [attr.aria-current]="current()?.path === link.path ? 'page' : null" (click)="closeMobileNav()">
                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="link.icon" /></svg>{{link.label}}
                   </a>
                 }
@@ -79,14 +89,14 @@ const ROUTE_FACTORY = new InjectionToken<() => Routes>('platform route factory')
           </nav>
           <div class="sidebar-footer"><strong>Sesión iniciada</strong><p>{{auth.state().roles.join(' · ') || 'Sin roles asignados'}}</p></div>
         </aside>
-        <header class="topbar"><div class="header-start"><button #menuToggle class="menu-toggle" type="button" aria-label="Menú" aria-controls="workspace-sidebar" [attr.aria-expanded]="navOpen()" (click)="toggleNav()">☰</button>
+        <header class="topbar" [attr.inert]="drawerOpen() ? '' : null"><div class="header-start"><button #menuToggle class="menu-toggle" type="button" aria-label="Menú" aria-controls="workspace-sidebar" [attr.aria-expanded]="navOpen()" (click)="toggleNav()">☰</button>
           <div><strong>{{current()?.label || 'Inicio'}}</strong><p class="breadcrumb">Espacio de trabajo / {{current()?.label || 'Inicio'}}</p></div></div>
           <div class="header-end"><span class="avatar" aria-hidden="true">{{initials()}}</span><span class="session-roles">{{auth.state().roles.join(' · ')}}</span><button type="button" (click)="auth.logout()">Cerrar sesión</button></div>
         </header>
       } @else if (!onLoginPage()) {
         <header class="topbar"><a class="brand" routerLink="/">Clínica dental</a><a routerLink="/login">Iniciar sesión</a></header>
       }
-      <main id="main" tabindex="-1" [class.login-screen]="!auth.authenticated() && onLoginPage()">
+      <main id="main" tabindex="-1" [attr.inert]="drawerOpen() ? '' : null" [class.login-screen]="!auth.authenticated() && onLoginPage()">
         @if (status.loading()) { <p class="state-card" role="status">Cargando aplicación…</p> }
         @if (status.failedUrl()) {
           <section class="state-card" role="alert"><h1>Aplicación no disponible</h1><p>No se pudo abrir la aplicación. Puedes seguir usando las demás.</p>
@@ -100,9 +110,14 @@ class Shell {
   readonly auth = inject(AuthService);
   readonly status = inject(NavigationStatus);
   readonly groups = groups;
-  readonly navOpen = signal(typeof window === 'undefined' || window.innerWidth >= 760);
+  private readonly mobileMedia = typeof window === 'undefined' ? null : window.matchMedia('(max-width: 759px)');
+  readonly mobile = signal(this.mobileMedia?.matches ?? false);
+  readonly navOpen = signal(!this.mobile());
+  readonly drawerOpen = computed(() => this.auth.authenticated() && this.mobile() && this.navOpen());
+  private readonly injector = inject(Injector);
   @ViewChild('menuToggle') menuToggle?: ElementRef<HTMLButtonElement>;
-  @ViewChild('navLink') navLink?: ElementRef<HTMLAnchorElement>;
+  @ViewChild('sidebar') sidebar?: ElementRef<HTMLElement>;
+  @ViewChild('drawerClose') drawerClose?: ElementRef<HTMLButtonElement>;
   current() { return activeLink(this.router.url); }
   onLoginPage() {
     return this.router.isActive('/login', { paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' });
@@ -110,17 +125,49 @@ class Shell {
   /** Role initials only: the verified subject is an opaque identifier and is never displayed. */
   initials() { return (this.auth.state().roles[0] ?? 'U').slice(0, 2).toUpperCase(); }
   toggleNav() {
-    this.navOpen.update(open => !open);
-    if (this.navOpen() && window.innerWidth < 760) setTimeout(() => this.navLink?.nativeElement.focus());
+    if (this.navOpen()) return this.closeNav();
+    this.navOpen.set(true);
+    if (this.drawerOpen()) afterNextRender(() => {
+      if (this.drawerOpen()) this.drawerClose?.nativeElement.focus();
+    }, { injector: this.injector });
   }
-  closeNav() { this.navOpen.set(false); this.menuToggle?.nativeElement.focus(); }
-  closeMobileNav() { if (window.innerWidth < 760) this.closeNav(); }
-  @HostListener('document:keydown.escape') onEscape() { if (this.navOpen() && window.innerWidth < 760) this.closeNav(); }
+  closeNav() {
+    this.navOpen.set(false);
+    this.focusMenuToggle();
+  }
+  closeMobileNav() { if (this.drawerOpen()) this.closeNav(); }
+  @HostListener('document:keydown.escape', ['$event']) onEscape(event: Event) {
+    if (!this.drawerOpen()) return;
+    event.preventDefault();
+    this.closeNav();
+  }
+  onDrawerKeydown(event: KeyboardEvent) {
+    const sidebar = this.sidebar?.nativeElement;
+    if (!sidebar || !this.drawerOpen() || event.key !== 'Tab' || event.defaultPrevented) return;
+    const stops = sidebar.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]');
+    const first = stops[0], last = stops[stops.length - 1];
+    const active = sidebar.ownerDocument.activeElement;
+    if (event.shiftKey ? active === first : active === last) {
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
+    }
+  }
   @HostListener('window:resize') onResize() {
-    const mobile = window.innerWidth < 760;
-    if (mobile !== this.wasMobile) { this.wasMobile = mobile; this.navOpen.set(!mobile); }
+    const mobile = this.mobileMedia?.matches ?? false;
+    if (mobile === this.mobile()) return;
+    const sidebar = this.sidebar?.nativeElement;
+    const active = sidebar?.ownerDocument.activeElement ?? null;
+    const losesFocus = mobile ? sidebar?.contains(active) : active === this.drawerClose?.nativeElement;
+    this.mobile.set(mobile);
+    this.navOpen.set(!mobile);
+    if (losesFocus) this.focusMenuToggle();
   }
-  private wasMobile = typeof window !== 'undefined' && window.innerWidth < 760;
+  private focusMenuToggle() {
+    // Angular must remove inert from the header before returning focus to it.
+    afterNextRender(() => {
+      if (!this.drawerOpen()) this.menuToggle?.nativeElement.focus();
+    }, { injector: this.injector });
+  }
   private readonly router = inject(Router);
   private readonly routes = inject(ROUTE_FACTORY);
   constructor() {

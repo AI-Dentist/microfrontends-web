@@ -16,7 +16,7 @@ export const groups = [
     { label: 'Inventario', path: '/operations/stock', icon: 'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10' },
   ] },
   { label: 'Clínica', links: [
-    { label: 'Atención clínica', path: '/clinical/consultas', icon: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z' },
+    { label: 'Consultas', path: '/clinical/consultas', icon: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z' },
     { label: 'Historias clínicas', path: '/clinical/consulta', icon: 'M6 3h12v18H6z M9 7h6 M9 11h6 M9 15h4' },
     { label: 'Odontograma', path: '/clinical/odontograma', icon: 'M5 5c2-3 5-1 7 0 2-1 5-3 7 0 2 4-1 6-2 11-1 5-3 6-4 1l-1-3-1 3c-1 5-3 4-4-1C6 11 3 9 5 5z' },
     { label: 'Estudios', path: '/clinical/estudios', icon: 'M5 3h10l4 4v14H5z M15 3v5h4 M8 13h8 M8 17h6' },
