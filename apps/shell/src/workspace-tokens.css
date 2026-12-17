@@ -1,0 +1,38 @@
+:root {
+  --ws-font: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --ws-font-mono: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', Consolas, monospace;
+  --ws-ink: #0f172a;
+  --ws-secondary: #475569;
+  --ws-app: #f8fafc;
+  --ws-surface: #ffffff;
+  --ws-line: #e2e8f0;
+  --ws-border-strong: #64748b;
+  --ws-muted-bg: #f1f5f9;
+  --ws-action: #0369a1;
+  --ws-action-hover: #075985;
+  --ws-focus: #075985;
+  --ws-info-ink: #075985;
+  --ws-info-bg: #e0f2fe;
+  --ws-info-line: #0284c7;
+  --ws-success: #15803d;
+  --ws-success-bg: #dcfce7;
+  --ws-success-line: #86efac;
+  --ws-warning: #b45309;
+  --ws-warning-bg: #fef3c7;
+  --ws-warning-line: #fde68a;
+  --ws-danger: #b91c1c;
+  --ws-danger-bg: #fef2f2;
+  --ws-danger-line: #fecaca;
+  --ws-sidebar: #0f172a;
+  --ws-sidebar-hover: #1e293b;
+  --ws-sidebar-text: #cbd5e1;
+  --ws-sidebar-line: #334155;
+  --ws-radius-sm: 6px;
+  --ws-radius: 10px;
+  --ws-radius-lg: 16px;
+  --ws-shadow-card: 0 1px 2px 0 rgb(0 0 0 / .05);
+  --ws-shadow-raised: 0 10px 15px -3px rgb(0 0 0 / .1);
+  --ws-control-height: 44px;
+  --ws-sidebar-width: 248px;
+  --ws-content-max: 1200px;
+}

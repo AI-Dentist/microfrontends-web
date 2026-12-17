@@ -1,6 +1,6 @@
-import { Component, DestroyRef, inject, InjectionToken } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, inject, InjectionToken, signal, ViewChild } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { NavigationStart, provideRouter, Router, RouterLink, RouterLinkActive, RouterOutlet, Routes, withNavigationErrorHandler } from '@angular/router';
+import { NavigationStart, provideRouter, Router, RouterLink, RouterOutlet, Routes, withNavigationErrorHandler } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { loadRemoteModule } from '@angular-architects/native-federation';
 import type { PlatformConfigV1 } from '../../../packages/mfe-contract/index.js';
@@ -9,25 +9,33 @@ import { AUTH_SESSION, initializeAuthentication, NavigationStatus, PLATFORM_CONF
 import { AuthService } from './auth.service';
 import type { AuthSession } from './auth-session.mjs';
 import { ModulePage } from './module-page';
+import { activeLink, groups } from './workspace-nav.mjs';
 
 @Component({ standalone: true, imports: [RouterLink], template: `
-  <h1>Dental platform</h1><p>Three independently deployed applications, one workspace.</p>
-  <ul><li><a routerLink="/erp">ERP</a> — billing, cash flow and catalogs.</li>
-    <li><a routerLink="/operations">Operations</a> — scheduling and appointments.</li>
-    <li><a routerLink="/clinical">Clinical</a> — patient histories and clinical records.</li></ul>` })
+  <div class="page-heading"><div><h1>Espacio de trabajo</h1><p>Gestión, operaciones y atención clínica de la clínica en un solo lugar.</p></div></div>
+  <ul class="module-cards">
+    <li class="state-card"><h2><a routerLink="/erp">Gestión ERP</a></h2><p>Resumen, indicadores, cobros, catálogos y agente de reportes.</p></li>
+    <li class="state-card"><h2><a routerLink="/operations">Operaciones</a></h2><p>Agenda de citas, horarios e inventario.</p></li>
+    <li class="state-card"><h2><a routerLink="/clinical">Clínica</a></h2><p>Atención clínica, historias, odontograma y estudios.</p></li></ul>` })
 class Home {}
-@Component({ standalone: true, imports: [RouterLink], template: '<h1>Page not found</h1><p>This address is not available.</p><a routerLink="/">Return home</a>' })
+@Component({ standalone: true, imports: [RouterLink], template: '<section class="state-card"><h1>Página no encontrada</h1><p>Esta dirección no está disponible.</p><a routerLink="/">Volver al inicio</a></section>' })
 class Missing {}
 
 @Component({ standalone: true, template: `
-  <h1>Sign in</h1>
-  @if (auth.state().status === 'unconfigured') {
-    <p role="status">Authentication is not configured. Applications are unavailable.</p>
-  } @else {
-    <p>Use your organization account to open applications.</p>
-    <button type="button" (click)="auth.login()" [disabled]="auth.busy()">Sign in</button>
-  }
-  @if (auth.error()) { <p role="alert">{{auth.error()}}</p> }
+  <div class="login-layout">
+    <section class="login-story"><div class="brand"><span class="brand-mark" aria-hidden="true">✚</span><strong>Clínica dental</strong></div>
+      <div><h2>Tu clínica, conectada.<br>Tu jornada, más clara.</h2><p>Gestión, agenda y atención clínica con tu cuenta de la organización.</p></div></section>
+    <section class="login-form"><h1>Iniciar sesión</h1>
+      @if (auth.state().status === 'unconfigured') {
+        <p role="status">La autenticación no está configurada. Las aplicaciones no están disponibles.</p>
+      } @else {
+        <p>Usa tu cuenta de la organización para abrir las aplicaciones.</p>
+        @if (auth.busy()) { <p role="status">Abriendo el inicio de sesión…</p> }
+        <button class="primary" type="button" (click)="auth.login()" [disabled]="auth.busy()">Iniciar sesión</button>
+      }
+      @if (auth.error()) { <p role="alert">{{auth.error()}}</p> }
+    </section>
+  </div>
 ` })
 class Login { readonly auth = inject(AuthService); }
 
@@ -39,7 +47,7 @@ class Callback {
 // Retiring the outlet also destroys native-federation route components on expiry/logout.
 @Component({ standalone: true, imports: [RouterOutlet], template: `
   @if (auth.authenticated()) { <router-outlet /> }
-  @else { <p role="status">Your session has ended. Sign in to continue.</p> }
+  @else { <p role="status">Tu sesión terminó. Inicia sesión para continuar.</p> }
 ` })
 class AuthenticatedWorkspace { readonly auth = inject(AuthService); }
 const authenticated = () => {
@@ -50,33 +58,69 @@ const authenticated = () => {
 const ROUTE_FACTORY = new InjectionToken<() => Routes>('platform route factory');
 @Component({
   selector: 'platform-shell', standalone: true,
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [RouterLink, RouterOutlet],
   template: `
     <a class="skip-link" href="#main">Skip to content</a>
-    <header class="platform-header"><a class="brand" routerLink="/">Dental platform</a>
-      <nav aria-label="Applications"><a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}" ariaCurrentWhenActive="page">Home</a>
-        @for (remote of config.remotes; track remote.id) {
-          <a [routerLink]="remote.basePath" routerLinkActive="active" ariaCurrentWhenActive="page">{{remote.label}}</a>
-        }
-      </nav>
+    <div class="shell" [class.nav-closed]="!navOpen()" [class.signed-out]="!auth.authenticated()">
       @if (auth.authenticated()) {
-        <p>Signed in · {{auth.state().roles.join(', ')}}</p>
-        <button type="button" (click)="auth.logout()">Sign out</button>
-      } @else { <a routerLink="/login">Sign in</a> }
-    </header>
-    <main id="main" tabindex="-1">
-      @if (status.loading()) { <p role="status">Loading application…</p> }
-      @if (status.failedUrl()) {
-        <section role="alert"><h1>Application unavailable</h1><p>The application could not be opened. You can still use the other applications.</p>
-          <button type="button" (click)="retry()">Retry original address</button></section>
+        @if (navOpen()) { <button class="scrim" aria-label="Cerrar menú" (click)="closeNav()"></button> }
+        <aside class="sidebar" id="workspace-sidebar" [attr.inert]="navOpen() ? null : ''">
+          <a class="brand" routerLink="/"><span class="brand-mark" aria-hidden="true">✚</span><strong>Clínica dental</strong></a>
+          <nav aria-label="Aplicaciones">
+            @for (group of groups; track group.label) {
+              <section><h2 class="nav-label">{{group.label}}</h2>
+                @for (link of group.links; track link.path) {
+                  <a #navLink [routerLink]="link.path" [attr.aria-current]="current()?.path === link.path ? 'page' : null" (click)="closeMobileNav()">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="link.icon" /></svg>{{link.label}}
+                  </a>
+                }
+              </section>
+            }
+          </nav>
+          <div class="sidebar-footer"><strong>Sesión iniciada</strong><p>{{auth.state().roles.join(' · ') || 'Sin roles asignados'}}</p></div>
+        </aside>
+        <header class="topbar"><div class="header-start"><button #menuToggle class="menu-toggle" type="button" aria-label="Menú" aria-controls="workspace-sidebar" [attr.aria-expanded]="navOpen()" (click)="toggleNav()">☰</button>
+          <div><strong>{{current()?.label || 'Inicio'}}</strong><p class="breadcrumb">Espacio de trabajo / {{current()?.label || 'Inicio'}}</p></div></div>
+          <div class="header-end"><span class="avatar" aria-hidden="true">{{initials()}}</span><span class="session-roles">{{auth.state().roles.join(' · ')}}</span><button type="button" (click)="auth.logout()">Cerrar sesión</button></div>
+        </header>
+      } @else if (!onLoginPage()) {
+        <header class="topbar"><a class="brand" routerLink="/">Clínica dental</a><a routerLink="/login">Iniciar sesión</a></header>
       }
-      <router-outlet />
-    </main>`,
+      <main id="main" tabindex="-1" [class.login-screen]="!auth.authenticated() && onLoginPage()">
+        @if (status.loading()) { <p class="state-card" role="status">Cargando aplicación…</p> }
+        @if (status.failedUrl()) {
+          <section class="state-card" role="alert"><h1>Aplicación no disponible</h1><p>No se pudo abrir la aplicación. Puedes seguir usando las demás.</p>
+            <button type="button" (click)="retry()">Reintentar la dirección original</button></section>
+        }
+        <router-outlet />
+      </main>
+    </div>`,
 })
 class Shell {
   readonly auth = inject(AuthService);
-  readonly config = inject(PLATFORM_CONFIG);
   readonly status = inject(NavigationStatus);
+  readonly groups = groups;
+  readonly navOpen = signal(typeof window === 'undefined' || window.innerWidth >= 760);
+  @ViewChild('menuToggle') menuToggle?: ElementRef<HTMLButtonElement>;
+  @ViewChild('navLink') navLink?: ElementRef<HTMLAnchorElement>;
+  current() { return activeLink(this.router.url); }
+  onLoginPage() {
+    return this.router.isActive('/login', { paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' });
+  }
+  /** Role initials only: the verified subject is an opaque identifier and is never displayed. */
+  initials() { return (this.auth.state().roles[0] ?? 'U').slice(0, 2).toUpperCase(); }
+  toggleNav() {
+    this.navOpen.update(open => !open);
+    if (this.navOpen() && window.innerWidth < 760) setTimeout(() => this.navLink?.nativeElement.focus());
+  }
+  closeNav() { this.navOpen.set(false); this.menuToggle?.nativeElement.focus(); }
+  closeMobileNav() { if (window.innerWidth < 760) this.closeNav(); }
+  @HostListener('document:keydown.escape') onEscape() { if (this.navOpen() && window.innerWidth < 760) this.closeNav(); }
+  @HostListener('window:resize') onResize() {
+    const mobile = window.innerWidth < 760;
+    if (mobile !== this.wasMobile) { this.wasMobile = mobile; this.navOpen.set(!mobile); }
+  }
+  private wasMobile = typeof window !== 'undefined' && window.innerWidth < 760;
   private readonly router = inject(Router);
   private readonly routes = inject(ROUTE_FACTORY);
   constructor() {

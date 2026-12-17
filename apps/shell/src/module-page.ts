@@ -10,12 +10,12 @@ type MountLease = { revoked: boolean; getAccessToken: () => string | null };
 @Component({
   standalone: true,
   template: `
-    <h1>{{ remote.label }}</h1>
-    @if (state() === 'loading') { <p role="status">Loading application…</p> }
+    <h1 class="visually-hidden">{{ remote.label }}</h1>
+    @if (state() === 'loading') { <p class="state-card" role="status">Cargando aplicación…</p> }
     @if (state() === 'error') {
-      <section role="alert"><p>This application could not be loaded. The platform is still available.</p>
-        <button type="button" (click)="retry()">Retry</button>
-        <p>If retry fails, reload the page after the deployment is available.</p></section>
+      <section class="state-card" role="alert"><p>No se pudo cargar esta aplicación. La plataforma sigue disponible.</p>
+        <button type="button" (click)="retry()">Reintentar</button>
+        <p>Si el reintento falla, recarga la página cuando el despliegue esté disponible.</p></section>
     }
     <div #surface [hidden]="state() !== 'ready'"></div>
   `,
