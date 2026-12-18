@@ -24,7 +24,7 @@ class Home { readonly auth = inject(AuthService); }
 @Component({ standalone: true, imports: [RouterLink], template: '<section class="state-card"><h1>Página no encontrada</h1><p>Esta dirección no está disponible.</p><a routerLink="/">Volver al inicio</a></section>' })
 class Missing {}
 
-@Component({ standalone: true, template: `
+@Component({ standalone: true, imports: [RouterLink], template: `
   <div class="login-layout">
     <section class="login-story"><div class="brand"><span class="brand-mark" aria-hidden="true">✚</span><strong>Clínica dental</strong></div>
       <div><h2>Tu clínica, conectada.<br>Tu jornada, más clara.</h2><p>Gestión, agenda y atención clínica con tu cuenta de la organización.</p></div></section>
@@ -37,6 +37,7 @@ class Missing {}
         <button class="primary" type="button" (click)="auth.login()" [disabled]="auth.busy()">Iniciar sesión</button>
       }
       @if (auth.error()) { <p role="alert">{{auth.error()}}</p> }
+      <p class="login-offline"><a routerLink="/offline/erp">Trabajo sin conexión</a></p>
     </section>
   </div>
 ` })

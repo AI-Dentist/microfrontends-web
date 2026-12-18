@@ -36,6 +36,13 @@ test('Shell template isolates the mobile drawer from the background and provides
   assert.match(shellSource, /<button #drawerClose\b[^>]*aria-label="Cerrar menú"/);
 });
 
+test('login template keeps the offline ERP route reachable when the identity provider is unreachable', () => {
+  const login = shellSource.slice(shellSource.indexOf('<div class="login-layout">'), shellSource.indexOf('class Login'));
+  assert.match(login, /<\/section>\s*<\/div>/);
+  assert.match(login, /<p class="login-offline"><a routerLink="\/offline\/erp">Trabajo sin conexión<\/a><\/p>\s*<\/section>/);
+  assert.match(shellSource, /@Component\(\{ standalone: true, imports: \[RouterLink\], template: `\s*<div class="login-layout">/);
+});
+
 test('public home template offers the offline ERP route to signed-out users', () => {
   const home = shellSource.slice(shellSource.indexOf('@Component'), shellSource.indexOf('class Home'));
   assert.match(home, /@if \(!auth\.authenticated\(\)\)\s*\{\s*<p><a routerLink="\/offline\/erp">Trabajo sin conexión<\/a><\/p>/);
