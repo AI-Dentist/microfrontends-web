@@ -270,9 +270,10 @@ async function cargarClusters() {
       const hasSegments = group?.asignaciones?.length || Object.keys(group?.distribucion ?? {}).length;
       patientClusters.value = { group, synthetic: synthetic && (legacyPatientSegmentation || !!hasSegments) };
     }
-  } catch {
-    // A shared endpoint error may contain patient detail; show only availability.
-    if (current()) mlError.value = 'ML no disponible.';
+  } catch (e) {
+    // With the permission signal, an endpoint error may contain patient detail: show only
+    // availability. A legacy Shell keeps the published reason (S10).
+    if (current()) mlError.value = legacyPatientSegmentation ? `ML no disponible: ${describeError(e)}` : 'ML no disponible.';
   }
 }
 const catalogos = ref({ odontologos: [], consultorios: [], pacientes: [] });
