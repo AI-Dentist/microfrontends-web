@@ -243,8 +243,11 @@ function setPatientAccess(allowed) {
   if (!active || puedeVerSegmentos.value === (allowed === true)) return;
   patientClusters.value = null;
   puedeVerSegmentos.value = allowed === true;
-  // Regrant starts a fresh request, so earlier responses cannot restore patient state.
-  if (puedeVerSegmentos.value) void cargarClusters();
+  // Any permission change supersedes in-flight requests: a late response can no
+  // longer change stock, banners or patient state. Regrant reloads patient data;
+  // a downgrade reloads only stock that had not arrived yet.
+  if (puedeVerSegmentos.value || !stockClusters.value) void cargarClusters();
+  else ++clusterRequest;
 }
 async function cargarClusters() {
   const service = ms3Service.value;

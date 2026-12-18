@@ -384,6 +384,47 @@ test('S9 downgrade hides patient state without losing stock/no-show; regrant rej
   assert.equal(s.calls.filter(c => c.url === `${MS3}/ml/clusters`).length, 3);
 });
 
+for (const failure of [false, true]) test(`S9 a request revoked by a downgrade cannot change stock or banners (${failure ? 'failure' : 'success'})`, { skip }, async t => {
+  const late = Promise.withResolvers();
+  const s = host(t, { citas: [privacyCita], clusterReplies: [sensitiveClusters, late.promise] });
+  t.after(() => { late.resolve(stockOnlyClusters); s.instance.unmount(); });
+  await settle();
+  s.setPatientAccess(false); await settle();
+  s.setPatientAccess(true); await settle();
+  assert.equal(s.calls.filter(c => c.url === `${MS3}/ml/clusters`).length, 2);
+  s.setPatientAccess(false); await settle();
+  s.go('stock'); await settle();
+  const rotation = () => s.container.querySelector('tbody tr td:nth-child(6) .badge').textContent;
+  const hasBanner = () => [...s.container.querySelectorAll('[role="status"]')].some(p => p.textContent.includes('ML no disponible'));
+  assert.equal(rotation(), 'Alta Rotación Crítica');
+  assert.equal(hasBanner(), false);
+  if (failure) late.reject(new Error('PRIVATE_PROBE'));
+  else late.resolve({ success: true, data: { ...sensitiveClusters.data, stock: {
+    asignaciones: [{ insumo_id: 'i-1', cluster: 'Rotación de respuesta revocada' }],
+  } } });
+  await settle();
+  const stockState = { rotation: rotation(), banner: hasBanner() };
+  s.go('citas'); await settle();
+  assertNoPatientSegmentation(s.container);
+  assert.deepEqual({ ...stockState, appointmentBanner: hasBanner(), rawError: s.container.textContent.includes('PRIVATE_PROBE') },
+    { rotation: 'Alta Rotación Crítica', banner: false, appointmentBanner: false, rawError: false });
+  assert.equal(s.calls.filter(c => c.url === `${MS3}/ml/clusters`).length, 2);
+});
+
+test('S9 a downgrade before the first response reloads stock only and ignores the patient response', { skip }, async t => {
+  const first = Promise.withResolvers();
+  const s = host(t, { citas: [privacyCita], clusterReplies: [first.promise], clusters: stockOnlyClusters });
+  t.after(() => { first.resolve(stockOnlyClusters); s.instance.unmount(); });
+  await settle();
+  s.setPatientAccess(false); await settle();
+  first.resolve(sensitiveClusters); await settle();
+  assertNoPatientSegmentation(s.container);
+  assert.equal(s.container.querySelector('[data-spending]'), null);
+  s.go('stock'); await settle();
+  assert.match(s.container.querySelector('tbody').textContent, /Alta Rotación Crítica/);
+  assert.equal(s.calls.filter(c => c.url === `${MS3}/ml/clusters`).length, 2);
+});
+
 const spendingClusterPayload = patientOverrides => ({
   success: true,
   data: {
