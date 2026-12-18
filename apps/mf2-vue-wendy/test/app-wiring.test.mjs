@@ -280,16 +280,13 @@ test('ML unavailability leaves appointments and stock usable and explicitly mark
   assert.equal(s.container.querySelector('.error'), null);
 });
 
-for (const legacy of [true, false]) test(`S10 cluster failure detail ${legacy ? 'keeps the published reason for a legacy Shell' : 'stays generic when the Shell sends the permission signal'}`, { skip }, async t => {
+for (const legacy of [true, false]) test(`S11 cluster failure detail stays generic ${legacy ? 'for a legacy Shell' : 'when the Shell sends the permission signal'}`, { skip }, async t => {
   const s = host(t, { patientAccess: legacy ? null : true, clusterStatus: 503,
     clusters: { success: false, error: 'Sidecar down', code: 'ML_SERVICE_UNAVAILABLE' } });
   t.after(() => s.instance.unmount()); await settle();
   const banners = [...s.container.querySelectorAll('[role="status"]')].map(p => p.textContent.trim());
-  if (legacy) assert.ok(banners.some(text => /^ML no disponible: .*Sidecar down/.test(text)), banners.join(' | '));
-  else {
-    assert.ok(banners.includes('ML no disponible.'), banners.join(' | '));
-    assert.doesNotMatch(s.container.textContent, /Sidecar down/);
-  }
+  assert.ok(banners.includes('ML no disponible.'), banners.join(' | '));
+  assert.doesNotMatch(s.container.textContent, /Sidecar down/);
 });
 
 
