@@ -228,7 +228,9 @@ const horarios = ref([]);
 const stock = ref([]);
 const soloAltoRiesgo = ref(false);
 const mlDisponible = ref(true);
-const puedeVerSegmentos = ref(false);
+// Without the Shell signal, MS3 remains authoritative as in the legacy UI.
+const legacyPatientSegmentation = props.context?.subscribePatientSegmentation == null;
+const puedeVerSegmentos = ref(legacyPatientSegmentation);
 const patientClusters = ref(null);
 const stockClusters = ref(null);
 const mlError = ref('');
@@ -263,9 +265,10 @@ async function cargarClusters() {
     // Retain the previously published `insumos` alias for stock only.
     const stockGroup = data.stock ?? data.insumos;
     stockClusters.value = stockGroup ? { group: stockGroup, synthetic } : null;
-    if (requestedPatients && puedeVerSegmentos.value && data.pacientes) {
-      const group = data.pacientes;
-      patientClusters.value = { group, synthetic: synthetic && !!(group.asignaciones?.length || Object.keys(group.distribucion ?? {}).length) };
+    const group = data.pacientes;
+    if (requestedPatients && puedeVerSegmentos.value && (group || legacyPatientSegmentation)) {
+      const hasSegments = group?.asignaciones?.length || Object.keys(group?.distribucion ?? {}).length;
+      patientClusters.value = { group, synthetic: synthetic && (legacyPatientSegmentation || !!hasSegments) };
     }
   } catch {
     // A shared endpoint error may contain patient detail; show only availability.
@@ -455,7 +458,7 @@ async function guardarCita(payload) {
 onMounted(() => {
   cargarDatos(); cargarCatalogos();
   stopPatientAccess = props.context?.subscribePatientSegmentation?.(setPatientAccess);
-  if (!puedeVerSegmentos.value) cargarClusters();
+  if (legacyPatientSegmentation || !puedeVerSegmentos.value) cargarClusters();
 });
 watch(ms3Service, cargarDatos);
 watch(ms3Service, () => {

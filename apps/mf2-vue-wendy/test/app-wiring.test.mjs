@@ -351,11 +351,28 @@ test('S8 stock-only payload keeps rotation and no-show without patient UI', { sk
   assert.equal(s.calls.filter(c => c.url === `${MS3}/ml/clusters`).length, 1);
 });
 
-test('S8 a bearer hint alone cannot display patient data, even if MS3 sends it', { skip }, async t => {
-  const s = host(t, { roles: ['ADMIN'], patientAccess: null, clusters: sensitiveClusters, citas: [privacyCita] });
+test('S10 a legacy Shell without the permission signal renders the patient segmentation returned by MS3', { skip }, async t => {
+  const s = host(t, { roles: ['RECEPCIONISTA'], patientAccess: null, clusters: sensitiveClusters, citas: [privacyCita] });
+  t.after(() => s.instance.unmount());
+  await settle();
+  assert.match(s.container.textContent, /Riesgo y segmento ML/);
+  assert.equal(s.container.querySelector('[data-cluster-summary] .badge')?.textContent, 'Frecuente y Puntual: 1');
+  assert.match(s.container.querySelector('.ml-segment').textContent, /Frecuente y Puntual/);
+  assert.match(s.container.querySelector('[data-cluster-imputed]').textContent, /Días promedio entre citas/);
+  assert.match(s.container.querySelector('[data-cluster-estimated]').textContent, /Gasto total estimado/);
+  assert.ok(s.container.querySelector('[data-spending]'));
+  assert.match(s.container.textContent, /Datos sintéticos/);
+  assert.equal(s.calls.filter(c => c.url === `${MS3}/ml/clusters`).length, 1);
+});
+
+test('S8 an explicit Shell denial hides patient segmentation even when MS3 returns it', { skip }, async t => {
+  const s = host(t, { roles: ['ADMIN'], patientAccess: false, clusters: sensitiveClusters, citas: [privacyCita] });
   t.after(() => s.instance.unmount());
   await settle();
   assertNoPatientSegmentation(s.container);
+  s.go('stock'); await settle();
+  assert.match(s.container.querySelector('tbody').textContent, /Alta Rotación Crítica.*Rotación estimada/);
+  assert.equal(s.calls.filter(c => c.url === `${MS3}/ml/clusters`).length, 1);
 });
 
 test('S9 downgrade hides patient state without losing stock/no-show; regrant rejects an older response', { skip }, async t => {
