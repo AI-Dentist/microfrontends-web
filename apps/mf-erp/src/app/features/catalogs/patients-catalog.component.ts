@@ -99,14 +99,14 @@ const SEARCH_DEBOUNCE_MS = 300;
             <td>{{ row.email }}</td>
             <td>{{ row.direccion }}</td>
             <td class="whitespace-nowrap">
-              <span class="inline-flex" pTooltip="Requiere conexión" [tooltipDisabled]="online()">
+              <span class="inline-flex ws-catalog-row-action" [pTooltip]="online() ? 'Editar paciente' : 'Requiere conexión'" tooltipEvent="both">
                 <p-button text rounded size="small" ariaLabel="Editar paciente" [disabled]="!online() || !canWrite() || editLoading() || saving()" (onClick)="openEdit(row)">
-                  <ng-template #icon><svg lucidePencil class="size-4"></svg></ng-template>
+                  <ng-template #icon><svg lucidePencil class="size-4" aria-hidden="true"></svg></ng-template>
                 </p-button>
               </span>
-              <span class="inline-flex" pTooltip="Requiere conexión" [tooltipDisabled]="online()">
+              <span class="inline-flex ws-catalog-row-action" [pTooltip]="online() ? 'Desactivar paciente' : 'Requiere conexión'" tooltipEvent="both">
                 <p-button text rounded size="small" severity="danger" ariaLabel="Desactivar paciente" [disabled]="!online() || !canWrite()" (onClick)="confirmDelete(row)">
-                  <ng-template #icon><svg lucideTrash2 class="size-4"></svg></ng-template>
+                  <ng-template #icon><svg lucideTrash2 class="size-4" aria-hidden="true"></svg></ng-template>
                 </p-button>
               </span>
             </td>

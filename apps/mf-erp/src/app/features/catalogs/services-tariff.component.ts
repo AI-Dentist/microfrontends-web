@@ -130,14 +130,14 @@ const SEARCH_LIMIT = 8;
             <td class="text-right">{{ row.precioBaseBs | bolivianos }}</td>
             <td><p-tag [severity]="row.activo ? 'success' : 'secondary'" [value]="row.activo ? 'Activo' : 'Inactivo'" /></td>
             <td class="whitespace-nowrap">
-              <span class="inline-flex" pTooltip="Requiere conexión" [tooltipDisabled]="online()">
+              <span class="inline-flex ws-catalog-row-action" [pTooltip]="online() ? 'Editar servicio' : 'Requiere conexión'" tooltipEvent="both">
                 <p-button text rounded size="small" ariaLabel="Editar servicio" [disabled]="!online() || !canWrite()" (onClick)="openDialog(row)">
-                  <ng-template #icon><svg lucidePencil class="size-4"></svg></ng-template>
+                  <ng-template #icon><svg lucidePencil class="size-4" aria-hidden="true"></svg></ng-template>
                 </p-button>
               </span>
-              <span class="inline-flex" pTooltip="Requiere conexión" [tooltipDisabled]="online()">
+              <span class="inline-flex ws-catalog-row-action" [pTooltip]="online() ? 'Desactivar servicio' : 'Requiere conexión'" tooltipEvent="both">
                 <p-button text rounded size="small" severity="danger" ariaLabel="Desactivar servicio" [disabled]="!online() || !canWrite()" (onClick)="confirmDelete(row)">
-                  <ng-template #icon><svg lucideTrash2 class="size-4"></svg></ng-template>
+                  <ng-template #icon><svg lucideTrash2 class="size-4" aria-hidden="true"></svg></ng-template>
                 </p-button>
               </span>
             </td>

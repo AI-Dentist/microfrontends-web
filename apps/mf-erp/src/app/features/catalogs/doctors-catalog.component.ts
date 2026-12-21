@@ -95,14 +95,14 @@ import {
                   <td>{{ row.telefono }}</td>
                   <td><p-tag [severity]="row.activo ? 'success' : 'secondary'" [value]="row.activo ? 'Activo' : 'Inactivo'" /></td>
                   <td class="whitespace-nowrap">
-                    <span class="inline-flex" pTooltip="Requiere conexión" [tooltipDisabled]="online()">
+                    <span class="inline-flex ws-catalog-row-action" [pTooltip]="online() ? 'Editar odontólogo' : 'Requiere conexión'" tooltipEvent="both">
                       <p-button text rounded size="small" ariaLabel="Editar odontólogo" [disabled]="!online() || !canWrite()" (onClick)="openDoctor(row)">
-                        <ng-template #icon><svg lucidePencil class="size-4"></svg></ng-template>
+                        <ng-template #icon><svg lucidePencil class="size-4" aria-hidden="true"></svg></ng-template>
                       </p-button>
                     </span>
-                    <span class="inline-flex" pTooltip="Requiere conexión" [tooltipDisabled]="online()">
+                    <span class="inline-flex ws-catalog-row-action" [pTooltip]="online() ? 'Desactivar odontólogo' : 'Requiere conexión'" tooltipEvent="both">
                       <p-button text rounded size="small" severity="danger" ariaLabel="Desactivar odontólogo" [disabled]="!online() || !canWrite()" (onClick)="confirmDeleteDoctor(row)">
-                        <ng-template #icon><svg lucideTrash2 class="size-4"></svg></ng-template>
+                        <ng-template #icon><svg lucideTrash2 class="size-4" aria-hidden="true"></svg></ng-template>
                       </p-button>
                     </span>
                   </td>
@@ -129,14 +129,14 @@ import {
                   <td>{{ row.nombre }}</td>
                   <td>{{ row.descripcion }}</td>
                   <td class="whitespace-nowrap">
-                    <span class="inline-flex" pTooltip="Requiere conexión" [tooltipDisabled]="online()">
+                    <span class="inline-flex ws-catalog-row-action" [pTooltip]="online() ? 'Editar especialidad' : 'Requiere conexión'" tooltipEvent="both">
                       <p-button text rounded size="small" ariaLabel="Editar especialidad" [disabled]="!online() || !canWrite()" (onClick)="openSpecialty(row)">
-                        <ng-template #icon><svg lucidePencil class="size-4"></svg></ng-template>
+                        <ng-template #icon><svg lucidePencil class="size-4" aria-hidden="true"></svg></ng-template>
                       </p-button>
                     </span>
-                    <span class="inline-flex" pTooltip="Requiere conexión" [tooltipDisabled]="online()">
+                    <span class="inline-flex ws-catalog-row-action" [pTooltip]="online() ? 'Desactivar especialidad' : 'Requiere conexión'" tooltipEvent="both">
                       <p-button text rounded size="small" severity="danger" ariaLabel="Desactivar especialidad" [disabled]="!online() || !canWrite()" (onClick)="confirmDeleteSpecialty(row)">
-                        <ng-template #icon><svg lucideTrash2 class="size-4"></svg></ng-template>
+                        <ng-template #icon><svg lucideTrash2 class="size-4" aria-hidden="true"></svg></ng-template>
                       </p-button>
                     </span>
                   </td>
@@ -164,14 +164,14 @@ import {
                   <td>{{ row.ubicacion }}</td>
                   <td><p-tag [severity]="row.estado === 'INACTIVO' ? 'secondary' : 'success'" [value]="row.estado" /></td>
                   <td class="whitespace-nowrap">
-                    <span class="inline-flex" pTooltip="Requiere conexión" [tooltipDisabled]="online()">
+                    <span class="inline-flex ws-catalog-row-action" [pTooltip]="online() ? 'Editar consultorio' : 'Requiere conexión'" tooltipEvent="both">
                       <p-button text rounded size="small" ariaLabel="Editar consultorio" [disabled]="!online() || !canWrite() || row.estado === 'INACTIVO'" (onClick)="openRoom(row)">
-                        <ng-template #icon><svg lucidePencil class="size-4"></svg></ng-template>
+                        <ng-template #icon><svg lucidePencil class="size-4" aria-hidden="true"></svg></ng-template>
                       </p-button>
                     </span>
-                    <span class="inline-flex" pTooltip="Requiere conexión" [tooltipDisabled]="online()">
+                    <span class="inline-flex ws-catalog-row-action" [pTooltip]="online() ? 'Desactivar consultorio' : 'Requiere conexión'" tooltipEvent="both">
                       <p-button text rounded size="small" severity="danger" ariaLabel="Desactivar consultorio" [disabled]="!online() || !canWrite() || row.estado === 'INACTIVO'" (onClick)="confirmDeleteRoom(row)">
-                        <ng-template #icon><svg lucideTrash2 class="size-4"></svg></ng-template>
+                        <ng-template #icon><svg lucideTrash2 class="size-4" aria-hidden="true"></svg></ng-template>
                       </p-button>
                     </span>
                   </td>

@@ -67,6 +67,13 @@
 .ws-erp p-button:not([severity]):not([text]) > button { color:var(--ws-surface); background:var(--ws-action); border-color:var(--ws-action); }
 .ws-erp p-button:not([severity]):not([text]) > button:hover:not(:disabled) { background:var(--ws-action-hover); }
 .ws-erp p-button[severity=danger] > button { color:var(--ws-danger); background:var(--ws-danger-bg); border-color:var(--ws-danger-line); }
+/* Keep catalog glyphs from collapsing under the workspace's text-button padding. */
+.ws-erp .ws-catalog-row-action .p-button.p-button-icon-only { width:40px; min-width:40px; min-height:40px; padding:0; justify-content:center; }
+.ws-erp .ws-catalog-row-action .p-button svg { flex-shrink:0; }
+.ws-erp .ws-catalog-row-action .p-button.p-button-text { border-color:transparent; background:transparent; }
+.ws-erp .ws-catalog-row-action .p-button.p-button-text:hover:not(:disabled) { background:var(--ws-line); }
+.ws-erp .ws-catalog-row-action .p-button.p-button-text.p-button-danger { color:var(--ws-danger); }
+.ws-erp .ws-catalog-row-action .p-button.p-button-text.p-button-danger:hover:not(:disabled) { background:var(--ws-danger-bg); }
 .ws-erp input:not([type=checkbox]):not([type=radio]), .ws-erp select, .ws-erp textarea { min-height:44px; min-width:0; max-width:100%; padding:10px 14px; border:1px solid var(--ws-border-strong); border-radius:var(--ws-radius); color:var(--ws-ink); background:var(--ws-surface); font:14px var(--ws-font); }
 .ws-erp textarea { min-height:90px; }
 .ws-erp input[type=checkbox], .ws-erp input[type=radio] { accent-color:var(--ws-action); }
