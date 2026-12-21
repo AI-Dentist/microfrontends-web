@@ -10,6 +10,7 @@ import { LocalAiService } from '../../core/ai-local/local-ai.service';
 import { DoctorsCatalog } from './doctors-catalog.component';
 import { PatientsCatalog } from './patients-catalog.component';
 import { ServicesTariff } from './services-tariff.component';
+import { CompanySecurity } from './company-security.component';
 
 const patient = { id: 'p', ciNit: '1', nombres: 'Ana', apellidos: 'Rojas', telefonoWhatsapp: '70000000', email: null, direccion: null, fechaNacimiento: null, genero: null, activo: true };
 const specialty = { id: 's', codigo: 'S', nombre: 'Especialidad', descripcion: null, activo: true };
@@ -31,7 +32,7 @@ describe('catalog row action presentation', () => {
   beforeEach(() => {
     online.set(true); roles.set(['ADMIN']); mutate.mockReset(); run.mockReset();
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-    TestBed.configureTestingModule({ imports: [PatientsCatalog, DoctorsCatalog, ServicesTariff], providers: [
+    TestBed.configureTestingModule({ imports: [PatientsCatalog, DoctorsCatalog, ServicesTariff, CompanySecurity], providers: [
       MessageService,
       { provide: AuthContextService, useValue: { roles, refresh: () => null, principalKey: () => 'fixture' } },
       { provide: NetworkStatusService, useValue: { online, isOnline: () => online() } },
@@ -55,6 +56,25 @@ describe('catalog row action presentation', () => {
   }
   function button(entity: string, action: string) { return host.querySelector(`button[aria-label="${action} ${entity}"]`) as HTMLButtonElement; }
   function tooltip() { return document.querySelector('[role="tooltip"]')?.textContent ?? ''; }
+
+  it.each([
+    ['Pacientes', PatientsCatalog, 'Pacientes'],
+    ['Odontólogos, especialidades y consultorios', DoctorsCatalog, 'Odontólogos, especialidades y consultorios'],
+    ['Arancel de Servicios Odontológicos', ServicesTariff, 'Arancel de Servicios Odontológicos'],
+    ['Empresa y seguridad', CompanySecurity, 'Datos de la Clínica'],
+  ] as const)('%s has a page h1 by default and an h2 when embedded', async (pageHeading, catalog, panelHeading) => {
+    const fixture = TestBed.createComponent<PatientsCatalog | DoctorsCatalog | ServicesTariff | CompanySecurity>(catalog);
+    const component = fixture.componentInstance;
+    if (component instanceof PatientsCatalog || component instanceof ServicesTariff) vi.spyOn(component, 'load').mockResolvedValue();
+    else vi.spyOn(component, 'loadAll').mockResolvedValue();
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    expect([...element.querySelectorAll('h1')].map(h => h.textContent)).toEqual([pageHeading]);
+    fixture.componentRef.setInput('asPage', false);
+    fixture.detectChanges();
+    expect(element.querySelector('h1')).toBeNull();
+    expect(element.querySelector('h2')?.textContent).toBe(panelHeading);
+  });
 
   it.each(cases)('$entity actions have real glyphs and hover/focus labels', async ({ kind, entity }) => {
     await render(kind);

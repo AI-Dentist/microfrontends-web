@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Apollo } from 'apollo-angular';
@@ -39,6 +39,7 @@ const IDENTITY_CONFLICT = 'BAD_REQUEST: La identidad de usuario ya está vincula
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-6">
+      @if (asPage()) { <h1 class="text-xl font-semibold text-slate-800">Empresa y seguridad</h1> }
       <div class="ws-card">
         <h2 class="mb-3 text-xl font-semibold text-slate-800">Datos de la Clínica</h2>
         @if (fromCache()) { <p class="mb-3 text-sm text-amber-700" role="status">Caché sin conexión</p> }
@@ -203,6 +204,7 @@ const IDENTITY_CONFLICT = 'BAD_REQUEST: La identidad de usuario ya está vincula
   `,
 })
 export class CompanySecurity implements OnInit {
+  readonly asPage = input(true);
   private readonly apollo = inject(Apollo);
   private readonly messages = inject(MessageService);
   private readonly network = inject(NetworkStatusService);

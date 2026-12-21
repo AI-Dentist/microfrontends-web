@@ -34,11 +34,13 @@ import {
   ELIMINAR_ESPECIALIDAD,
   ELIMINAR_ODONTOLOGO,
 } from './catalogs.graphql';
+import { RestoreDialogFocus } from '../../shared/directives/restore-dialog-focus.directive';
 
 /** Odontólogos, Especialidades and Consultorios master catalogs. */
 @Component({
   selector: 'erp-doctors-catalog',
   imports: [
+    RestoreDialogFocus,
     ReactiveFormsModule,
     ButtonModule,
     ConfirmDialogModule,
@@ -58,7 +60,11 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4 p-4">
-      <h2 class="text-xl font-semibold text-slate-800">Odontólogos, especialidades y consultorios</h2>
+      @if (asPage()) {
+        <h1 class="text-xl font-semibold text-slate-800">Odontólogos, especialidades y consultorios</h1>
+      } @else {
+        <h2 class="text-xl font-semibold text-slate-800">Odontólogos, especialidades y consultorios</h2>
+      }
       @if (fromCache()) { <p class="text-sm text-amber-700" role="status">Caché sin conexión</p> }
 
       <p-tabs [value]="initialTab()">
@@ -249,6 +255,7 @@ import {
 })
 export class DoctorsCatalog implements OnInit {
   readonly initialTab = input<'odontologos' | 'especialidades' | 'consultorios'>('odontologos');
+  readonly asPage = input(true);
   private readonly apollo = inject(Apollo);
   private readonly auth = inject(AuthContextService);
   private readonly runtime = inject(ERP_RUNTIME);

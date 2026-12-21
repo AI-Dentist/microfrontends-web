@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Apollo } from 'apollo-angular';
 import { firstValueFrom } from 'rxjs';
@@ -26,6 +26,7 @@ import { BolivianosPipe } from '../../shared/pipes/bolivianos.pipe';
 import { removeById, upsertById } from './catalog-list';
 import { ELIMINAR_SERVICIO_ODONTOLOGICO } from './catalogs.graphql';
 import { RankedService, buildTariffSearchItems, mapRankedServices } from './tariff-search';
+import { RestoreDialogFocus } from '../../shared/directives/restore-dialog-focus.directive';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const SEARCH_LIMIT = 8;
@@ -34,6 +35,7 @@ const SEARCH_LIMIT = 8;
 @Component({
   selector: 'erp-services-tariff',
   imports: [
+    RestoreDialogFocus,
     ReactiveFormsModule,
     BolivianosPipe,
     ButtonModule,
@@ -58,7 +60,11 @@ const SEARCH_LIMIT = 8;
     <section class="space-y-6">
       <header class="ws-page-heading">
         <div class="flex items-center gap-3">
-          <h2 class="text-xl font-semibold text-slate-800">Arancel de Servicios Odontológicos</h2>
+          @if (asPage()) {
+            <h1 class="text-xl font-semibold text-slate-800">Arancel de Servicios Odontológicos</h1>
+          } @else {
+            <h2 class="text-xl font-semibold text-slate-800">Arancel de Servicios Odontológicos</h2>
+          }
           @if (fromCache()) {
             <p-tag severity="warn" data-testid="offline-cache-badge">
               <span class="inline-flex items-center gap-1"><svg lucideCloudOff class="size-3.5"></svg> Caché sin conexión</span>
@@ -177,6 +183,7 @@ const SEARCH_LIMIT = 8;
   `,
 })
 export class ServicesTariff implements OnInit {
+  readonly asPage = input(true);
   private readonly apollo = inject(Apollo);
   private readonly auth = inject(AuthContextService);
   protected readonly runtime = inject(ERP_RUNTIME);

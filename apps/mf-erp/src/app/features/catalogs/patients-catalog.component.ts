@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Apollo } from 'apollo-angular';
 import { firstValueFrom } from 'rxjs';
@@ -25,6 +25,7 @@ import { NetworkStatusService } from '../../core/offline/network-status.service'
 import { removeById } from './catalog-list';
 import { ELIMINAR_PACIENTE } from './catalogs.graphql';
 import { PatientErrors, normalizeBolivianMobile, validatePatientDraft } from './patient-validation';
+import { RestoreDialogFocus } from '../../shared/directives/restore-dialog-focus.directive';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -32,6 +33,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 @Component({
   selector: 'erp-patients-catalog',
   imports: [
+    RestoreDialogFocus,
     ReactiveFormsModule,
     ButtonModule,
     ConfirmDialogModule,
@@ -52,7 +54,11 @@ const SEARCH_DEBOUNCE_MS = 300;
     <section class="space-y-6">
       <header class="ws-page-heading">
         <div class="flex items-center gap-3">
-          <h2 class="text-xl font-semibold text-slate-800">Pacientes</h2>
+          @if (asPage()) {
+            <h1 class="text-xl font-semibold text-slate-800">Pacientes</h1>
+          } @else {
+            <h2 class="text-xl font-semibold text-slate-800">Pacientes</h2>
+          }
           @if (fromCache()) {
             <p-tag severity="warn" data-testid="offline-cache-badge">
               <span class="inline-flex items-center gap-1"><svg lucideCloudOff class="size-3.5"></svg> Caché sin conexión</span>
@@ -169,6 +175,7 @@ const SEARCH_DEBOUNCE_MS = 300;
   `,
 })
 export class PatientsCatalog implements OnInit {
+  readonly asPage = input(true);
   private readonly apollo = inject(Apollo);
   private readonly auth = inject(AuthContextService);
   private readonly runtime = inject(ERP_RUNTIME);

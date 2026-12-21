@@ -22,11 +22,11 @@ import { ServicesTariff } from './services-tariff.component';
           <p-tab value="arancel">Arancel de Servicios</p-tab>
         </p-tablist>
         <p-tabpanels>
-          <p-tabpanel value="pacientes">@if (active() === 'pacientes') { <erp-patients-catalog /> }</p-tabpanel>
-          <p-tabpanel value="odontologos">@if (active() === 'odontologos') { <erp-doctors-catalog /> }</p-tabpanel>
-          <p-tabpanel value="consultorios">@if (active() === 'consultorios') { <erp-doctors-catalog initialTab="consultorios" /> }</p-tabpanel>
-          <p-tabpanel value="empresa">@if (active() === 'empresa') { <erp-company-security /> }</p-tabpanel>
-          <p-tabpanel value="arancel">@if (active() === 'arancel') { <erp-services-tariff /> }</p-tabpanel>
+          <p-tabpanel value="pacientes">@if (active() === 'pacientes') { <erp-patients-catalog [asPage]="false" /> }</p-tabpanel>
+          <p-tabpanel value="odontologos">@if (active() === 'odontologos') { <erp-doctors-catalog [asPage]="false" /> }</p-tabpanel>
+          <p-tabpanel value="consultorios">@if (active() === 'consultorios') { <erp-doctors-catalog initialTab="consultorios" [asPage]="false" /> }</p-tabpanel>
+          <p-tabpanel value="empresa">@if (active() === 'empresa') { <erp-company-security [asPage]="false" /> }</p-tabpanel>
+          <p-tabpanel value="arancel">@if (active() === 'arancel') { <erp-services-tariff [asPage]="false" /> }</p-tabpanel>
         </p-tabpanels>
       </p-tabs>
     </section>
