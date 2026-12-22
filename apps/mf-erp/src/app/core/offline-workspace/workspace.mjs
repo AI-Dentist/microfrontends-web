@@ -85,7 +85,6 @@ export class OfflineWorkspace {
       }
       this.#meta = { workspaceId: device.workspaceId, deviceId: device.deviceId, scopeId: null, retired: false };
     }
-    this.#vault?.lock();
     const provisioned = await activateOnlineGrant({
       endpoint: this.#endpoint, getOnlineContext: this.#getOnlineContext, workspaceId: device.workspaceId,
       deviceId: device.deviceId, durationSeconds, nowMs: () => this.#clock.wall(), fetcher: this.#fetcher,
@@ -94,7 +93,7 @@ export class OfflineWorkspace {
     const vault = new OfflineVault({store: createIndexedStore(this.#indexedDB, scopeId), scopeId, clock: this.#clock, getIdentity: () => this.#identity()});
     try { await vault.activate(provisioned, pin); }
     catch (error) {
-      this.#meta = existing ?? null; this.#vault = null;
+      this.#meta = existing ?? null;
       if (!existing?.scopeId) {
         await vault.purge().catch(() => {});
         await writeDeviceMeta(this.#indexedDB, { workspaceId: device.workspaceId, deviceId: device.deviceId, scopeId: null, retired: false }).catch(() => {});
@@ -115,7 +114,6 @@ export class OfflineWorkspace {
   }
   async unlock(pin) {
     const generation = this.#lockGeneration;
-    this.#vault?.lock();
     const meta = await this.#device();
     if (!meta?.scopeId) throw coded('OFFLINE_UNCONFIGURED');
     if (meta.retired) throw coded('OFFLINE_RETIRED');
@@ -151,7 +149,6 @@ export class OfflineWorkspace {
     const device = await this.#reconcile(await this.#device());
     if (!device?.scopeId) throw coded('OFFLINE_UNCONFIGURED');
     if (device.retired) throw coded('OFFLINE_RETIRED');
-    this.#vault?.lock();
     const provisioned = await activateOnlineGrant({
       endpoint: this.#endpoint, getOnlineContext: this.#getOnlineContext, workspaceId: device.workspaceId,
       deviceId: device.deviceId, durationSeconds, nowMs: () => this.#clock.wall(), fetcher: this.#fetcher,
@@ -173,6 +170,8 @@ export class OfflineWorkspace {
   }
   #cacheVault() { if (!this.#vault) throw coded('OFFLINE_LOCKED'); return this.#vault; }
   async putCachedRecord(category,id,value,guard) { return this.#cacheVault().putCachedRecord(category,id,value,guard); }
+  /** All records or none: one encrypted commit. */
+  async putCachedRecords(records,guard) { return this.#cacheVault().putCachedRecords(records,guard); }
   async getCachedRecord(category,id) { return this.#cacheVault().getCachedRecord(category,id); }
   async getCachedRecordWithMetadata(category,id) { return this.#cacheVault().getCachedRecordWithMetadata(category,id); }
   async listCachedRecords(category) { return this.#cacheVault().listCachedRecords(category); }
@@ -180,7 +179,10 @@ export class OfflineWorkspace {
   async #finishAccess(vault, generation) {
     // A lock can arrive during PIN verification or the final IndexedDB read.
     if (generation !== this.#lockGeneration) return vault.lock();
+    // Only verified access replaces the current session; a failed attempt keeps it.
+    const previous = this.#vault;
     this.#vault = vault;
+    previous?.lock();
     const state = await this.status();
     if (generation !== this.#lockGeneration) return vault.lock();
     this.#emit(state);

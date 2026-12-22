@@ -3,7 +3,8 @@ import {validCache} from './cache-projection.mjs';
 import {verifyPinnedGrant} from './grant.mjs';
 const KDF={name:'PBKDF2',hash:'SHA-256',iterations:600000};
 const encode=new TextEncoder(),decode=new TextDecoder('utf-8',{fatal:true});
-const base64=bytes=>btoa(String.fromCharCode(...bytes));
+// Chunked: spreading a whole clinic cache into one call overflows the stack.
+const base64=bytes=>{let text='';for(let i=0;i<bytes.length;i+=32768)text+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(text);};
 const bytes=value=>Uint8Array.from(atob(value),c=>c.charCodeAt(0));
 const json=value=>encode.encode(JSON.stringify(value));
 function clean(value){if(value instanceof Uint8Array)value.fill(0);else if(value instanceof ArrayBuffer)new Uint8Array(value).fill(0);}
@@ -309,15 +310,19 @@ export class OfflineVault{
     return Object.hasOwn(capabilities,category) && capabilities[category].some(capability=>this.#expected.capabilities.includes(capability));
   }
   /** `guard` throws to deny the write; it runs after each await and inside the transaction. */
-  async putCachedRecord(category,id,value,guard){
+  async putCachedRecord(category,id,value,guard){return this.putCachedRecords([{category,id,value}],guard);}
+  /** Saves every record in one encrypted commit, or none of them. */
+  async putCachedRecords(records,guard){
     this.#businessCheck(this.#generation);
-    if(!this.#cacheAllowed(category)||!validCache(category,id,value))failure('OFFLINE_INVALID_INPUT');
-    const copy=JSON.parse(JSON.stringify(value));
+    const copies=records.map(({category,id,value})=>{
+      if(!this.#cacheAllowed(category)||!validCache(category,id,value))failure('OFFLINE_INVALID_INPUT');
+      return [JSON.stringify([category,id]),JSON.parse(JSON.stringify(value))];
+    });
+    if(!copies.length)return;
     const cachedAtMs=this.#wall();
     return this.#businessUpdate(data=>{
-      const key=JSON.stringify([category,id]);
-      data.cache[key]=copy;
-      (data.cacheTimes??={})[key]=cachedAtMs;
+      const times=data.cacheTimes??={};
+      for(const [key,copy] of copies){data.cache[key]=copy;times[key]=cachedAtMs;}
     },guard);
   }
   async getCachedRecord(category,id){

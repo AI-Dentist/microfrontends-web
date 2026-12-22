@@ -10,7 +10,7 @@ function plain(token){
  return /^0(?:\.0*)?$/u.test(out)?'0':m[1]+out;
 }
 export function decodeConsultationEnvelope(source){
- if(typeof source!=='string'||source.length>1048576)invalid();
+ if(typeof source!=='string')invalid();
  let i=0;
  const ws=()=>{while(/[\t\n\r ]/u.test(source[i]??'')&&i<source.length)i++;};
  function string(){

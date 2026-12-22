@@ -1,6 +1,6 @@
 export interface ConsultationWorkspace {
   status(): Promise<{status: string; capabilities: readonly string[]}>;
-  putCachedRecord(category: string, id: string, value: unknown): Promise<void>;
+  putCachedRecords(records: readonly {category: string; id: string; value: unknown}[], guard?: () => void): Promise<void>;
 }
 export interface ConsultationOnlineContext {
   token: string;

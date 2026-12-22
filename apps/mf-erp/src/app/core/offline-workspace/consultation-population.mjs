@@ -63,7 +63,7 @@ export async function populateConsultation({workspace,endpoint,getOnlineContext,
   if(caps.has('CASH'))add('CASH',m.id,value);
   if(caps.has('EXPENSES')&&m.tipoMovimiento==='EGRESO'){const {tipoMovimiento,...expense}=value;add('EXPENSES',m.id,expense);}
  }}
- // Validate the entire response before writing any record. Writes retain per-record capture age.
- for(const row of rows){await assertCurrent();await workspace.putCachedRecord(row.category,row.id,row.value,assertLive);}
+ // Validate the entire response before one atomic write. Records retain their capture age.
+ await assertCurrent();await workspace.putCachedRecords(rows,assertLive);
  return {saved:rows.length};
 }

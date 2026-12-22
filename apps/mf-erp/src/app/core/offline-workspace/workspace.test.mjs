@@ -299,3 +299,29 @@ for (const action of ['activate', 'unlock', 'reactivate', 'renew']) {
     assert.equal((await h.workspace.status()).status, 'locked');
   });
 }
+
+const attempts = {
+  'unlock with a wrong PIN': [w => w.unlock('000000'), 'OFFLINE_UNLOCK_FAILED'],
+  'renew with a wrong PIN': [w => w.renew('000000'), 'OFFLINE_UNLOCK_FAILED'],
+  'renew without network': [(w, h) => { h.offline = true; return w.renew(pin); }],
+  'activate without network': [(w, h) => { h.offline = true; return w.activate(pin); }],
+  'duplicate activate': [w => w.activate(pin)],
+};
+for (const [name, [attempt, code]] of Object.entries(attempts)) {
+  test('a failed ' + name + ' keeps the unexpired session usable', async () => {
+    const h = host();
+    const workspace = new OfflineWorkspace({
+      indexedDB: h.idb, clock: { wall: () => h.clock.value, mono: () => h.clock.mono }, endpoint: 'https://shell.example/api/erp/graphql',
+      getOnlineContext: () => ({ token: 'SYNTHETIC', identityIssuer: claims.identityIssuer, identitySubject: claims.identitySubject, epoch: 1 }),
+      fetcher: async (...args) => { if (h.offline) throw Error('network down'); return h.fetcher(...args); },
+    });
+    await workspace.activate(pin, { workspaceId: claims.workspaceId, deviceId: claims.deviceId });
+    const events = [];
+    workspace.subscribe(state => events.push(state.status));
+    await assert.rejects(attempt(workspace, h), code ? { code } : undefined);
+    assert.equal((await workspace.status()).status, 'unlocked');
+    assert.deepEqual(events, []);
+    assert.equal(workspace.lock().status, 'locked');
+    assert.equal((await workspace.status()).status, 'locked');
+  });
+}

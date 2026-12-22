@@ -84,7 +84,7 @@ const moments={
   'status check':(t,h,workspace,lose)=>{
     let calls=0;const status=workspace.status.bind(workspace);
     // Calls: initial, after response, after body, before the row.
-    return{status:async()=>{const state=await status();if(++calls===4)lose();return state;},putCachedRecord:(...args)=>workspace.putCachedRecord(...args)};
+    return{status:async()=>{const state=await status();if(++calls===4)lose();return state;},putCachedRecords:(...args)=>workspace.putCachedRecords(...args)};
   },
   encryption:(t,h,workspace,lose)=>{interleave(t,'encrypt',lose);return workspace;},
   'write transaction':(t,h,workspace,lose)=>{

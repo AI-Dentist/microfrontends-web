@@ -4,7 +4,7 @@ import {populateConsultation} from './consultation-population.mjs';
 const id='11111111-1111-4111-8111-111111111111';
 function fixture(capabilities=['CASH','EXPENSES','MANUAL_ORDERS']){
  let ctx={token:'synthetic-only',identityIssuer:'https://id.invalid',identitySubject:'synthetic',epoch:1};const calls=[],saved=[];
- const workspace={status:async()=>({status:'unlocked',capabilities,actorVerified:true}),putCachedRecord:async(category,id,value)=>{saved.push([category,id,value]);}};
+ const workspace={status:async()=>({status:'unlocked',capabilities,actorVerified:true}),putCachedRecords:async rows=>{for(const {category,id,value} of rows)saved.push([category,id,value]);}};
  const getOnlineContext=()=>ctx;
  const body='{"data":{"listarPacientes":[{"id":"'+id+'","nombres":"Ana","apellidos":"Example"}],"listarServiciosOdontologicos":[{"id":"'+id+'","nombre":"Consulta","precioBaseBs":1234567890.12,"activo":true}],"listarOrdenesCobro":[],"obtenerFlujoCaja":{"movimientos":[]}}}';
  return{calls,saved,workspace,getOnlineContext,setContext:c=>{ctx=c;},fetcher:async(url,options)=>{calls.push({url,...options});return{ok:true,redirected:false,text:async()=>body};},endpoint:'https://erp.invalid/graphql',from:'2030-01-01T00:00:00Z',to:'2030-02-01T00:00:00Z'};
@@ -47,4 +47,22 @@ test('authenticated population reaches encrypted workspace and remains readable 
  assert.equal((await read.listCachedRecords('INSTALLMENTS'))[0].value.montoCuotaBs,'1234567890.12');
  assert.deepEqual((await read.listCachedRecords('PATIENT_REFERENCES'))[0].value,{id,label:'Ana Example'});
  await assert.rejects(read.listCachedRecords('PATIENTS'),{code:'OFFLINE_INVALID_INPUT'});assert.equal(calls,1);
+});
+
+test('a clinic response above 1 MiB is saved in one commit and stays readable after PIN reload',{timeout:20000},async()=>{
+ const {host}=await import('./consultation-fixtures.mjs');const h=await host('RECEPCIONISTA');const count=8000;
+ const patients=Array.from({length:count},(_,n)=>({id:`11111111-1111-4111-8111-${String(n).padStart(12,'0')}`,ciNit:String(n),nombres:'Ana María',apellidos:'Ejemplo Sintético',telefonoWhatsapp:'+59170000000',activo:true}));
+ const body=JSON.stringify({data:{listarPacientes:patients,listarServiciosOdontologicos:[],listarOrdenesCobro:[]}});assert.ok(body.length>1048576);
+ const result=await populateConsultation({workspace:h.workspace,endpoint:'https://erp.invalid/graphql',getOnlineContext:()=>h.identity,fetcher:async()=>({ok:true,text:async()=>body})});
+ // Reception stores each patient and its reference.
+ assert.deepEqual(result,{saved:count*2});
+ h.workspace.lock();const read=h.make();await read.unlock('123456');
+ const rows=await read.listCachedRecords('PATIENTS');assert.equal(rows.length,count);assert.deepEqual(rows.at(-1).value,patients.at(-1));
+ assert.equal((await read.listCachedRecords('PATIENT_REFERENCES')).length,count);
+});
+test('one invalid record in a batch leaves every record unsaved',async()=>{
+ const {host}=await import('./consultation-fixtures.mjs');const h=await host('CAJERO');
+ const row=id=>({category:'PATIENT_REFERENCES',id,value:{id,label:'Ana Example'}});
+ await assert.rejects(h.workspace.putCachedRecords([row(id),row('bad')]),{code:'OFFLINE_INVALID_INPUT'});
+ assert.deepEqual(await h.workspace.listCachedRecords('PATIENT_REFERENCES'),[]);
 });
