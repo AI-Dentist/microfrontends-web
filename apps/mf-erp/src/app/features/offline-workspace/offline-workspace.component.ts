@@ -317,7 +317,7 @@ export class OfflineWorkspacePage {
       await this.acceptState(await workspace.status());
       this.cacheMessage.set(`Se guardaron ${result.saved} registros cifrados para consulta local.`);
     } catch {
-      this.cacheMessage.set('No se completó la actualización. La copia previa o parcial puede conservarse con su fecha de captura; no se registró ninguna operación.');
+      this.cacheMessage.set('No se completó la actualización. La copia previa puede conservarse con su fecha de captura; no se registró ninguna operación.');
       try { await this.acceptState(await (await this.engine()).status()); } catch { this.cached.set([]); }
     } finally { this.busy.set(false); }
   }
