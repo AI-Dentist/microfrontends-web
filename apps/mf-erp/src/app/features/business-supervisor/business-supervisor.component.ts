@@ -37,6 +37,8 @@ const NOTIFICATION_LABEL: Record<ResultadoNotificacionMonitoreo, string> = {
 };
 
 type Action = 'pause' | 'resume' | 'cancel';
+/** 'unknown': never read, deferred or failed, so an empty list proves nothing. */
+type ReadState = 'unknown' | 'loading' | 'loaded';
 
 /**
  * ADMIN-only, online-only scheduled monitoring. Separate from the one-shot agent console:
@@ -73,11 +75,12 @@ type Action = 'pause' | 'resume' | 'cancel';
           </div>
         </form>
         @if (errorMessage(); as message) { <p role="alert" class="rounded bg-red-50 p-3 text-red-800">{{ message }}</p> }
+        @if (listError(); as message) { <p role="alert" class="rounded bg-red-50 p-3 text-red-800">{{ message }}</p> }
         <section class="ws-card flex flex-col gap-3" aria-labelledby="supervisor-list-title">
           <div class="flex items-center justify-between">
             <h2 id="supervisor-list-title" class="font-semibold">Monitoreos</h2>
             <button type="button" class="rounded border px-3 py-1 disabled:opacity-50"
-              [disabled]="!online() || loading()" (click)="refresh()">Actualizar lista</button>
+              [disabled]="!online() || listState() === 'loading'" (click)="refresh()">Actualizar lista</button>
           </div>
           <ul class="flex flex-col gap-2">
             @for (monitor of monitors(); track monitor.id; let i = $index) {
@@ -104,7 +107,14 @@ type Action = 'pause' | 'resume' | 'cancel';
                   }
                 </div>
               </li>
-            } @empty { <li class="text-sm text-slate-500">Sin monitoreos.</li> }
+            } @empty {
+              <li class="text-sm text-slate-500">
+                @if (listState() === 'loading') { Cargando monitoreos… }
+                @else if (listState() === 'loaded') { Sin monitoreos. }
+                @else if (!online()) { Sin conexión: todavía no se han cargado los monitoreos. }
+                @else { No se conoce la lista de monitoreos. Usa «Actualizar lista». }
+              </li>
+            }
           </ul>
         </section>
         <section class="ws-card flex flex-col gap-3" aria-labelledby="supervisor-exec-title" aria-live="polite">
@@ -125,10 +135,17 @@ type Action = 'pause' | 'resume' | 'cancel';
                     </li>
                   }
                 </ul>
+                <!-- Deliberate: the backend's entregaConfirmada is always false. -->
                 <p data-notification>Notificación: {{ notificationLabel(run) }}.
                   Entrega a Telegram: no confirmada por el ERP.</p>
               </article>
-            } @empty { <p class="text-sm text-slate-500">Sin ejecuciones registradas.</p> }
+            } @empty {
+              <p class="text-sm text-slate-500">
+                @if (executionsState() === 'loading') { Cargando ejecuciones… }
+                @else if (executionsState() === 'loaded') { Sin ejecuciones registradas. }
+                @else { No se conocen las ejecuciones de este monitoreo. }
+              </p>
+            }
           }
         </section>
       }
@@ -144,9 +161,11 @@ export class BusinessSupervisorComponent {
   protected readonly monitors = signal<MonitoreoNegocio[]>([]);
   protected readonly executions = signal<EjecucionMonitoreo[]>([]);
   protected readonly selectedId = signal<string | null>(null);
-  protected readonly loading = signal(false);
+  protected readonly listState = signal<ReadState>('unknown');
+  protected readonly executionsState = signal<ReadState>('unknown');
   protected readonly busy = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+  protected readonly listError = signal<string | null>(null);
   protected readonly executionsError = signal<string | null>(null);
 
   protected readonly online = computed(() => this.network.online());
@@ -165,8 +184,8 @@ export class BusinessSupervisorComponent {
       untracked(() => {
         this.session++; this.listRead++; this.execRead++;
         this.monitors.set([]); this.executions.set([]); this.selectedId.set(null);
-        this.loading.set(false); this.busy.set(false);
-        this.errorMessage.set(null); this.executionsError.set(null);
+        this.listState.set('unknown'); this.executionsState.set('unknown'); this.busy.set(false);
+        this.errorMessage.set(null); this.listError.set(null); this.executionsError.set(null);
         this.instruction.set(SUPERVISOR_EXAMPLE);
         this.needsLoad = false;
         this.refresh();
@@ -198,18 +217,29 @@ export class BusinessSupervisorComponent {
   protected refresh(): void {
     const owner = this.owner();
     if (!owner) return;
-    if (!this.network.isOnline()) { this.needsLoad = true; return; }
+    if (!this.network.isOnline()) {
+      this.listRead++;
+      this.listState.set('unknown');
+      this.needsLoad = true;
+      return;
+    }
     this.needsLoad = false;
     const session = this.session;
     const read = ++this.listRead;
-    this.loading.set(true);
+    const live = () => this.current(session, owner) && read === this.listRead;
+    this.listState.set('loading');
+    this.listError.set(null);
     void firstValueFrom(this.apollo.query({
       query: LISTAR_MONITOREOS_NEGOCIO, context: { ownerPrincipal: owner }, fetchPolicy: 'no-cache',
     })).then((r) => {
-      if (this.current(session, owner) && read === this.listRead) this.monitors.set(r.data?.listarMonitoreosNegocio ?? []);
+      if (!live()) return;
+      this.monitors.set(r.data?.listarMonitoreosNegocio ?? []);
+      this.listState.set('loaded');
     }).catch((e) => {
-      if (this.current(session, owner) && read === this.listRead) this.errorMessage.set(describeError(e));
-    }).finally(() => { if (this.current(session, owner) && read === this.listRead) this.loading.set(false); });
+      if (!live()) return;
+      this.listError.set(describeError(e));
+      this.listState.set('unknown');
+    });
   }
 
   protected select(monitor: MonitoreoNegocio): void {
@@ -220,12 +250,20 @@ export class BusinessSupervisorComponent {
     this.selectedId.set(monitor.id);
     this.executions.set([]);
     this.executionsError.set(null);
+    this.executionsState.set('loading');
     const live = () => this.current(session, owner) && read === this.execRead;
     void firstValueFrom(this.apollo.query({
       query: LISTAR_EJECUCIONES_MONITOREO, variables: { monitoreoId: monitor.id, limite: EXECUTIONS_LIMIT },
       context: { ownerPrincipal: owner }, fetchPolicy: 'no-cache',
-    })).then((r) => { if (live()) this.executions.set(r.data?.listarEjecucionesMonitoreo ?? []); })
-      .catch((e) => { if (live()) this.executionsError.set(describeError(e)); });
+    })).then((r) => {
+      if (!live()) return;
+      this.executions.set(r.data?.listarEjecucionesMonitoreo ?? []);
+      this.executionsState.set('loaded');
+    }).catch((e) => {
+      if (!live()) return;
+      this.executionsError.set(describeError(e));
+      this.executionsState.set('unknown');
+    });
   }
 
   protected create(): void {
@@ -275,7 +313,11 @@ export class BusinessSupervisorComponent {
     } catch (error) {
       if (this.current(session, owner)) this.errorMessage.set(describeError(error));
     } finally {
-      if (this.current(session, owner)) this.busy.set(false);
+      if (this.current(session, owner)) {
+        this.busy.set(false);
+        // A list read still in flight may predate this change: supersede it with a new one.
+        if (this.listState() === 'loading') this.refresh();
+      }
     }
   }
 }

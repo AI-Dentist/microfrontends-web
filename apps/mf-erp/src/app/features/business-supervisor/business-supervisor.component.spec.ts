@@ -65,7 +65,12 @@ async function setup(opts: { roles?: string[]; online?: boolean; handlers?: Hand
   }).compileComponents();
 
   const fixture = TestBed.createComponent(BusinessSupervisorComponent);
-  const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+  const settle = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+  };
   await settle();
   const el = fixture.nativeElement as HTMLElement;
   const button = (prefix: string): HTMLButtonElement | null =>
@@ -77,6 +82,30 @@ async function setup(opts: { roles?: string[]; online?: boolean; handlers?: Hand
 }
 
 afterEach(() => vi.restoreAllMocks());
+
+function deferred() {
+  let release!: (data: unknown) => void;
+  let fail!: (message: string) => void;
+  const response = new Observable<any>((sub) => {
+    release = (data) => { sub.next({ data }); sub.complete(); };
+    fail = (message) => sub.error(new CombinedGraphQLErrors({ errors: [{ message }] }));
+  });
+  return { response, release: (data: unknown) => release(data), fail: (message: string) => fail(message) };
+}
+
+/** Answers each call with the next step; the last one repeats. */
+function sequence(...steps: (() => unknown)[]) {
+  let call = 0;
+  return () => steps[Math.min(call++, steps.length - 1)]();
+}
+
+const rows = (...monitors: unknown[]) => () => ({ listarMonitoreosNegocio: monitors });
+const rejected = (message: string) => () => { throw new CombinedGraphQLErrors({ errors: [{ message }] }); };
+const failedRead = (message: string) => () =>
+  new Observable((sub) => sub.error(new CombinedGraphQLErrors({ errors: [{ message }] })));
+const states = (el: HTMLElement) =>
+  [...el.querySelectorAll('li[data-monitor]')].map((li) => li.getAttribute('data-state'));
+const alerts = (el: HTMLElement) => [...el.querySelectorAll('[role="alert"]')].map((a) => a.textContent!.trim());
 
 describe('BusinessSupervisorComponent', () => {
   it('ADMIN online: loads the list and shows state, cadence, Spanish signals and next run', async () => {
@@ -207,5 +236,188 @@ describe('BusinessSupervisorComponent', () => {
     expect(text).toContain('Aceptada por n8n');
     expect(text).not.toMatch(/entregad/i);
     expect(text).toContain('no confirmada');
+  });
+
+  for (const [name, prefix, before, after] of [
+    ['pause', 'Pausar monitoreo 1', active, 'PAUSED'],
+    ['resume', 'Reanudar monitoreo 1', paused, 'ACTIVE'],
+    ['cancel', 'Cancelar monitoreo 1', active, 'CANCELLED'],
+  ] as const) {
+    it(`a list read started before a ${name} does not overwrite its result and is read again`, async () => {
+      vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
+      const stale = deferred();
+      const fresh = deferred();
+      const s = await setup({
+        handlers: { ListarMonitoreosNegocio: sequence(rows(before), () => stale.response, () => fresh.response) },
+      });
+      s.button('Actualizar lista')!.click();
+      s.button(prefix)!.click();
+      await s.settle();
+      stale.release({ listarMonitoreosNegocio: [before] });
+      await s.settle();
+      expect(states(s.el)).toEqual([after]);
+      expect(s.names('query').length).toBe(3);
+      fresh.release({ listarMonitoreosNegocio: [{ ...before, estado: after }] });
+      await s.settle();
+      expect(states(s.el)).toEqual([after]);
+      expect(s.button('Actualizar lista')!.disabled).toBe(false);
+    });
+  }
+
+  it('a first list read started before a create does not drop the created monitor', async () => {
+    const stale = deferred();
+    const s = await setup({
+      handlers: { ListarMonitoreosNegocio: sequence(() => stale.response, rows(active, paused)) },
+    });
+    s.button('Crear monitoreo')!.click();
+    await s.settle();
+    stale.release({ listarMonitoreosNegocio: [] });
+    await s.settle();
+    expect(states(s.el)).toEqual(['ACTIVE', 'PAUSED']);
+    expect(s.button('Actualizar lista')!.disabled).toBe(false);
+  });
+
+  it('a mutation settling offline drops the older list read without staying loading, and reloads on reconnect', async () => {
+    const stale = deferred();
+    const change = deferred();
+    const s = await setup({
+      handlers: {
+        ListarMonitoreosNegocio: sequence(rows(active), () => stale.response, rows({ ...active, estado: 'PAUSED' })),
+        PausarMonitoreoNegocio: () => change.response,
+      },
+    });
+    s.button('Actualizar lista')!.click();
+    s.button('Pausar monitoreo 1')!.click();
+    s.online.set(false);
+    await s.settle();
+    change.release({ pausarMonitoreoNegocio: { ...active, estado: 'PAUSED' } });
+    await s.settle();
+    stale.release({ listarMonitoreosNegocio: [active] });
+    await s.settle();
+    expect(states(s.el)).toEqual(['PAUSED']);
+    expect(s.names('query').length).toBe(2);
+    s.online.set(true);
+    await s.settle();
+    expect(s.names('query').length).toBe(3);
+    expect(s.button('Actualizar lista')!.disabled).toBe(false);
+  });
+
+  it('monitor list: empty text only after a successful load with zero rows', async () => {
+    const first = deferred();
+    const s = await setup({
+      handlers: { ListarMonitoreosNegocio: sequence(() => first.response, failedRead('Fallo de lectura.')) },
+    });
+    expect(s.el.textContent).toContain('Cargando monitoreos');
+    expect(s.el.textContent).not.toContain('Sin monitoreos.');
+    first.release({ listarMonitoreosNegocio: [] });
+    await s.settle();
+    expect(s.el.textContent).toContain('Sin monitoreos.');
+    expect(s.el.textContent).not.toContain('Cargando monitoreos');
+    s.button('Actualizar lista')!.click();
+    await s.settle();
+    expect(s.el.textContent).not.toContain('Sin monitoreos.');
+    expect(s.el.textContent).toContain('No se conoce la lista de monitoreos.');
+  });
+
+  it('monitor list: offline before the first load is unknown, and reconnecting performs the deferred load', async () => {
+    const s = await setup({ online: false, handlers: { ListarMonitoreosNegocio: rows() } });
+    expect(s.el.textContent).not.toContain('Sin monitoreos.');
+    expect(s.el.textContent).toContain('todavía no se han cargado los monitoreos');
+    s.online.set(true);
+    await s.settle();
+    expect(s.names('query')).toEqual(['ListarMonitoreosNegocio']);
+    expect(s.el.textContent).toContain('Sin monitoreos.');
+  });
+
+  it('executions: empty text only after a successful load with zero rows', async () => {
+    const first = deferred();
+    const s = await setup({
+      handlers: {
+        ListarEjecucionesMonitoreo: sequence(() => first.response, failedRead('Fallo de ejecuciones.')),
+      },
+    });
+    s.button('Ver ejecuciones del monitoreo 1')!.click();
+    await s.settle();
+    expect(s.el.textContent).toContain('Cargando ejecuciones');
+    expect(s.el.textContent).not.toContain('Sin ejecuciones registradas.');
+    first.release({ listarEjecucionesMonitoreo: [] });
+    await s.settle();
+    expect(s.el.textContent).toContain('Sin ejecuciones registradas.');
+    s.button('Ver ejecuciones del monitoreo 2')!.click();
+    await s.settle();
+    expect(alerts(s.el)).toEqual(['Fallo de ejecuciones.']);
+    expect(s.el.textContent).not.toContain('Sin ejecuciones registradas.');
+    expect(s.el.textContent).toContain('No se conocen las ejecuciones de este monitoreo.');
+  });
+
+  it('a list-load error clears when a new read starts and stays cleared when it succeeds', async () => {
+    const retry = deferred();
+    const s = await setup({
+      handlers: { ListarMonitoreosNegocio: sequence(failedRead('Fallo de lectura.'), () => retry.response) },
+    });
+    expect(alerts(s.el)).toEqual(['Fallo de lectura.']);
+    s.button('Actualizar lista')!.click();
+    await s.settle();
+    expect(alerts(s.el)).toEqual([]);
+    retry.release({ listarMonitoreosNegocio: [active] });
+    await s.settle();
+    expect(alerts(s.el)).toEqual([]);
+  });
+
+  it('a new list read does not erase a mutation error', async () => {
+    const s = await setup({ handlers: { PausarMonitoreoNegocio: rejected('No se pudo pausar.') } });
+    s.button('Pausar monitoreo 1')!.click();
+    await s.settle();
+    s.button('Actualizar lista')!.click();
+    await s.settle();
+    expect(alerts(s.el)).toEqual(['No se pudo pausar.']);
+  });
+
+  it('switching between ADMIN principals discards the late list response of the first one', async () => {
+    const late = deferred();
+    const s = await setup({ handlers: { ListarMonitoreosNegocio: sequence(() => late.response, rows(paused)) } });
+    s.principalKey.set('owner-b');
+    await s.settle();
+    late.release({ listarMonitoreosNegocio: [active] });
+    await s.settle();
+    expect(states(s.el)).toEqual(['PAUSED']);
+  });
+
+  for (const [name, switches] of [['another ADMIN', ['owner-b']], ['another ADMIN and back', ['owner-b', 'owner-a']]] as const) {
+    it(`discards a late mutation response after switching to ${name}`, async () => {
+      const late = deferred();
+      const s = await setup({ handlers: { PausarMonitoreoNegocio: () => late.response } });
+      s.button('Pausar monitoreo 1')!.click();
+      for (const principal of switches) {
+        s.principalKey.set(principal);
+        await s.settle();
+      }
+      late.release({ pausarMonitoreoNegocio: { ...active, estado: 'PAUSED' } });
+      await s.settle();
+      expect(states(s.el)).toEqual(['ACTIVE', 'PAUSED', 'CANCELLED']);
+    });
+  }
+
+  it('offline after loading: actions stay visible and disabled, and a deferred load runs on reconnect', async () => {
+    const s = await setup();
+    s.online.set(false);
+    await s.settle();
+    for (const prefix of ['Pausar monitoreo 1', 'Cancelar monitoreo 1', 'Reanudar monitoreo 2']) {
+      const b = s.button(prefix);
+      expect(b, prefix).not.toBeNull();
+      expect(b!.disabled, prefix).toBe(true);
+      b!.click();
+    }
+    await s.settle();
+    expect(s.mutate).not.toHaveBeenCalled();
+    s.principalKey.set('owner-b');
+    await s.settle();
+    expect(s.names('query').length).toBe(1);
+    s.online.set(true);
+    await s.settle();
+    expect(s.names('query')).toEqual(['ListarMonitoreosNegocio', 'ListarMonitoreosNegocio']);
+    expect(s.query.mock.calls[1][0].context).toEqual({ ownerPrincipal: 'owner-b' });
+    expect(s.button('Pausar monitoreo 1')!.disabled).toBe(false);
+    expect(s.mutate).not.toHaveBeenCalled();
   });
 });
