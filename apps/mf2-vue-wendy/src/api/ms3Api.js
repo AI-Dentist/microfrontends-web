@@ -120,6 +120,7 @@ export function createMs3Service({ apiBaseUrl, getAccessToken, hosted = false } 
     get retired() { return retired; },
     retire,
     getClusters: () => request('ml/clusters'),
+    getModelCard: () => request('ml/model-card'),
     predictNoShow: payload => send('POST', 'ml/predict-noshow', payload),
     getCitas: () => request('citas'),
     getHorarios: () => request('horarios'),

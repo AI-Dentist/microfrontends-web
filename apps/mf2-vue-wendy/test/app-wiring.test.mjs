@@ -77,6 +77,8 @@ function host(t, { path = '/clinical/citas', roles = ['ADMIN'], serviceBaseUrls 
     }
     const path = url.slice(MS3.length + 1);
     if (options.method === 'GET') {
+      if (path === 'ml/model-card') return reply(503, { success: false, code: 'ML_SERVICE_UNAVAILABLE',
+        error: 'El micro-sidecar de Machine Learning no está disponible: fixture detail' });
       if (path === 'ml/clusters') return reply(clusterStatus, (await clusterReplies.shift()) ?? clusters ?? { success: true, data: { pacientes: { distribucion: {}, asignaciones: [] }, insumos: { distribucion: {}, asignaciones: [] }, datosSinteticos: true } });
       if (path === 'citas') return reply(200, { success: true, data: { citas: state.citas, mlDisponible }, citas: state.citas });
       if (path === 'horarios') return reply(200, { success: true, data: { horarios: [] }, horarios: [] });
@@ -788,4 +790,31 @@ test('S2/S4 legacy payload with only numeric gasto_total_estimado renders exact 
   assert.equal(estEl.textContent.trim(), 'Gasto estimado (referencia): 180 Bs');
   assert.equal(row.querySelector('[data-spending-unavailable]'), null);
   assert.equal(s.calls.filter(c => c.url === `${MS3}/ml/clusters`).length, 1);
+});
+
+test('the model card panel is reachable from agenda and stock and requests only when opened', { skip }, async (t) => {
+  const { calls, container, instance, go } = host(t, { roles: ['RECEPCIONISTA'] });
+  await settle();
+  const requested = () => calls.filter(c => c.url === `${MS3}/ml/model-card`).length;
+  const panels = () => [...container.querySelectorAll('details > summary')]
+    .filter(s => s.textContent === 'Cómo se evaluaron los modelos').map(s => s.parentElement);
+  assert.equal(panels().length, 1);
+  assert.equal(requested(), 0);
+  go('stock');
+  await settle();
+  assert.equal(panels().length, 1);
+  assert.equal(requested(), 0);
+  panels()[0].open = true;
+  await settle();
+  go('citas');
+  await settle();
+  assert.equal(panels()[0].open, true);
+  assert.equal(requested(), 1);
+  const panel = panels()[0];
+  assert.equal(panel.querySelector('[role="alert"] p').textContent,
+    'No se pudieron cargar las métricas: el servicio de ML no está disponible.');
+  assert.equal(panel.querySelector('button').textContent, 'Reintentar');
+  assert.equal(panel.querySelector('table'), null);
+  assert.doesNotMatch(panel.textContent, /fixture detail/);
+  instance.unmount();
 });

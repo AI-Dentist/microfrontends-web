@@ -172,6 +172,14 @@ Run `npm run build` and `npm run build:remote` too. The host integration owns
 real-browser standalone/Shadow DOM mount-update-unmount verification.
 
 
+## Model evaluation panel (S5)
+
+The collapsed panel «Cómo se evaluaron los modelos», below every tab, requests
+`GET ml/model-card` the first time it is opened. It shows the Random Forest
+metrics and both K-Means silhouette scores with their groups. Models are trained
+and evaluated offline with synthetic data, so the figures do not measure clinical
+performance. Missing values read «Sin dato»; failures offer a retry.
+
 ## ML feature provenance (S10)
 
 Appointment predictions with non-empty `featuresImputadas` show **Estimated** next to the no-show risk and list the returned feature names. Empty or absent arrays do not invent an estimate marker. Patient and stock cluster assignments separately list `featuresImputadas` and `featuresEstimadas`; these are provenance labels, not measured clinical or financial facts. The published MS3 `stock.asignaciones` contract is supported alongside the legacy `insumos.asignaciones` alias. Existing synthetic-data notes remain visible for legacy `datosSinteticos` and current `datosEntrenamientoSinteticos` payloads (including per-appointment flags). No additional requests, endpoint changes, offline or idempotency changes are involved.

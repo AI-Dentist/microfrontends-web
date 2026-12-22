@@ -182,6 +182,8 @@
           </tbody>
         </table></div>
       </section>
+
+      <ModelosMl :service="ms3Service" />
     </main>
   </div>
 </template>
@@ -196,6 +198,7 @@ import CitaForm from './components/CitaForm.vue';
 import CitaAcciones from './components/CitaAcciones.vue';
 import HorarioForm from './components/HorarioForm.vue';
 import MovimientoForm from './components/MovimientoForm.vue';
+import ModelosMl from './components/ModelosMl.vue';
 import { resolvePatientSpending } from './utils/spending.js';
 
 const props = defineProps({ context: Object });
