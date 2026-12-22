@@ -9,3 +9,12 @@
 .offline-workspace .offline-limits { margin-top: 24px; padding: 16px; border: 1px solid var(--ws-info-line); border-radius: var(--ws-radius); color: var(--ws-info-ink); background: var(--ws-info-bg); font-size: 13px; }
 .offline-workspace [role=alert] { padding: 12px 16px; border-radius: var(--ws-radius); color: var(--ws-danger); background: var(--ws-danger-bg); }
 @media(max-width:760px) { .offline-workspace.ws-erp { margin: 16px auto; padding: 16px; } }
+
+.offline-workspace .consultation-panel { margin-block: 1rem; padding: 1rem; }
+.offline-workspace .consultation-table-wrap { overflow-x: auto; }
+.offline-workspace table { width: 100%; border-collapse: collapse; text-align: left; }
+.offline-workspace th, .offline-workspace td { padding: .75rem; border-bottom: 1px solid var(--ws-line); vertical-align: top; }
+.offline-workspace dl { margin: 0; }
+.offline-workspace dl div { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .25rem; }
+.offline-workspace dt { font-weight: 600; }
+.offline-workspace dd { margin: 0; overflow-wrap: anywhere; }
