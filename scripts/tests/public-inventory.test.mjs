@@ -411,6 +411,10 @@ test('reviewed runtime profiles admit only their audited emitted implementations
   // Linux image build: only the emitted name of one byte-identical import differs from sessionShell.
   const linuxShell = {...sessionShell, moduleSha256:'56f116e652a01fed40e07df01b2732fcab92d47cc0700b0f1fa36ee4b785165a'};
   assert.equal(reviewedLoaderContract(linuxShell), 'configured-module-remotes-v1');
+  const supervisorShell = {...linuxShell, moduleSha256:'9f4724d43da1cb240562d889bc6dc0113efd5873c51877ca19feb138266648da'};
+  assert.equal(reviewedLoaderContract(supervisorShell), 'configured-module-remotes-v1');
+  assert.equal(reviewedLoaderContract({...supervisorShell, root:'erp'}), null);
+  assert.equal(reviewedLoaderContract({...supervisorShell, expressionSha256:'0'.repeat(64)}), null);
   assert.equal(reviewedLoaderContract({...linuxShell, root:'erp'}), null);
   assert.equal(reviewedLoaderContract({...linuxShell, expressionSha256:'0'.repeat(64)}), null);
   assert.equal(reviewedLoaderContract({...sessionShell, root:'erp'}), null);
