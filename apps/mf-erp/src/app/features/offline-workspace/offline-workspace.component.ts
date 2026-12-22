@@ -16,7 +16,7 @@ type CachedRow = { id: string; value: Record<string, unknown>; cachedAtMs: numbe
 type CacheGroup = { id: string; label: string; rows: CachedRow[] };
 type Workspace = {
   listCachedRecords(category: string): Promise<CachedRow[]>;
-  putCachedRecord(category: string, id: string, value: unknown): Promise<void>;
+  putCachedRecords(records: readonly { category: string; id: string; value: unknown }[], guard?: () => void): Promise<void>;
   status(): Promise<State>;
   reactivate(pin: string): Promise<State>;
   renew(pin: string): Promise<State>;

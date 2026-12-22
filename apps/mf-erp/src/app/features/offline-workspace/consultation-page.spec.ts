@@ -10,7 +10,7 @@ async function mount(online=false,capabilities=['PATIENTS']){
  let current={status:'unlocked',capabilities,actorVerified:online};
  let listener:(s:typeof current)=>void=()=>{};
  let rows=[{id,value:patient,cachedAtMs:Date.parse('2030-01-01T00:00:00Z')}];
- const store={status:vi.fn(async()=>current),listCachedRecords:vi.fn(async(category:string)=>category==='SERVICES'?[service]:category==='PATIENTS'?rows:[]),putCachedRecord:vi.fn(async(_c:string,_id:string,value:typeof patient)=>{rows=[{id,value,cachedAtMs:Date.now()}];}),lock:()=>{current={...current,status:'locked',capabilities:[]};listener(current);return current;},subscribe:(fn:typeof listener)=>{listener=fn;return()=>{};}};
+ const store={status:vi.fn(async()=>current),listCachedRecords:vi.fn(async(category:string)=>category==='SERVICES'?[service]:category==='PATIENTS'?rows:[]),putCachedRecords:vi.fn(async(records:readonly{category:string;id:string;value:unknown}[])=>{rows=records.filter(r=>r.category==='PATIENTS').map(r=>({id:r.id,value:r.value as typeof patient,cachedAtMs:Date.now()}));}),lock:()=>{current={...current,status:'locked',capabilities:[]};listener(current);return current;},subscribe:(fn:typeof listener)=>{listener=fn;return()=>{};}};
  const setState=(status:string,capabilities:string[],emit=false)=>{current={...current,status,capabilities};if(emit)listener(current);};
  TestBed.configureTestingModule({providers:[{provide:OFFLINE_ENTRY,useValue:{endpoint:'https://erp.invalid/graphql',getOnlineContext:()=>online?context:null}}]});
  const fixture=TestBed.createComponent(OfflineWorkspacePage);const comp=fixture.componentInstance;
@@ -110,12 +110,12 @@ describe('cache-only service search in the offline page',()=>{
    expect(h.store.listCachedRecords.mock.calls).toEqual([['SERVICES']]);
    h.send({type:'search-result',requestId:request.requestId,results:[{id:'0',score:0.9}]});
    await vi.waitFor(()=>{h.fixture.detectChanges();expect(h.find(selectors.results)?.textContent?.trim()).toBe('Extracción dental');});
-   expect(h.fetcher).not.toHaveBeenCalled();expect(h.store.putCachedRecord).not.toHaveBeenCalled();
+   expect(h.fetcher).not.toHaveBeenCalled();expect(h.store.putCachedRecords).not.toHaveBeenCalled();
  });
  it('does not render or start search without MANUAL_ORDERS, even with a live session',async()=>{
    const h=await searchPage(true,['PATIENTS','CASH']);
    for(const selector of Object.values(selectors))expect(h.find(selector)).toBeNull();
-   expect(h.createWorker).not.toHaveBeenCalled();expect(h.fetcher).not.toHaveBeenCalled();expect(h.store.putCachedRecord).not.toHaveBeenCalled();
+   expect(h.createWorker).not.toHaveBeenCalled();expect(h.fetcher).not.toHaveBeenCalled();expect(h.store.putCachedRecords).not.toHaveBeenCalled();
  });
  it('preserves the input on a normal status poll',async()=>{
    const interval=vi.spyOn(globalThis,'setInterval');
@@ -150,7 +150,7 @@ describe('cache-only service search in the offline page',()=>{
    globalThis.dispatchEvent(new Event('online'));
    expect(h.find(selectors.results)).toBeNull();expect(h.root.textContent).not.toContain(`Offline model miss: ${serviceId}`);
    expect(h.createWorker).toHaveBeenCalledOnce();expect(h.worker.postMessage).toHaveBeenCalledTimes(1);
-   expect(h.fetcher).not.toHaveBeenCalled();expect(h.store.putCachedRecord).not.toHaveBeenCalled();
+   expect(h.fetcher).not.toHaveBeenCalled();expect(h.store.putCachedRecords).not.toHaveBeenCalled();
  });
  it.each(['lock','teardown','change'] as const)('disposes the worker and discards pending results on %s',async action=>{
    const h=await searchPage();await h.start();h.ready();const request=await h.dispatched();
