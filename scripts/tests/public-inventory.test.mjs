@@ -295,12 +295,38 @@ test('inventory rejects a declared symlink escaping its root', async t => {
   sign(o.inventory); await rejectsUnchanged(o);
 });
 
+test('owned ORT accepts only the audited release-bound worker pair and import', () => {
+  const expressionSha256 = '4bbdec37cc76f91eda7a44be508fc2222145d558a547e0ed7a6ac55ee671736c';
+  for (const moduleSha256 of [
+    'a787e632198a17cd6c822f4ef7ca88e293da378745edd7cd42573f3f8d59488a',
+    'bf08073a06c4dea224f6514810fecf8de8a06172e0de16107e4851f0a517bbdd',
+  ]) {
+    const site = { root: 'erp', moduleSha256, expressionSha256 };
+    assert.equal(inventoryApi.reviewedLoaderContract(site), 'owned-ort-wasm-paths-v1');
+    assert.equal(inventoryApi.reviewedLoaderContract({ ...site, root: 'shell' }), null);
+    assert.equal(inventoryApi.reviewedLoaderContract({ ...site, expressionSha256: '0'.repeat(64) }), null);
+  }
+  for (const moduleSha256 of [
+    'f529a1be17c97404a932dd90ec27e6e46900904116ae8106bfab9d890cf00fb7',
+    '21f18e2e314fee916db8650cbc9321db4027e56f476938bc2eaf0b5abb98d7f6',
+    'ece7884788fc1435f694e0d89038d4579523a0a8407681a78e156bcdbc7c9407',
+  ]) assert.equal(inventoryApi.reviewedLoaderContract({ root: 'erp', moduleSha256, expressionSha256 }), null);
+});
+
 test('reviewed runtime profiles admit only their audited emitted implementations', async () => {
   const {reviewedLoaderContract} = await import('../erp-public-inventory.mjs');
   const oldBuild = {root:'shell', moduleSha256:'e1f90709d486cdb65a502f532ab2a944cf8a723465c67ef55786ebeadac6e778', expressionSha256:'ec0649c24ca93a4e8c82784d28ecfd1fd58e765ed3e5295c2f85bb1b9b5b5bbf'};
   const t3Build = {...oldBuild, moduleSha256:'eb6ba47c379b2a7f95051924674a09441bcb1a133498760673f25b7df39eda07'};
   assert.equal(reviewedLoaderContract(oldBuild), 'configured-module-remotes-v1');
   assert.equal(reviewedLoaderContract(t3Build), 'configured-module-remotes-v1');
+  const currentShell = {...t3Build, moduleSha256:'0c2381759ee8776dd921417bf14fe21d58cab0414530c422979d0c5df839a0f3'};
+  assert.equal(reviewedLoaderContract(currentShell), 'configured-module-remotes-v1');
+  assert.equal(reviewedLoaderContract({...currentShell, root:'erp'}), null);
+  assert.equal(reviewedLoaderContract({...currentShell, expressionSha256:'0'.repeat(64)}), null);
+  const sessionShell = {...t3Build, moduleSha256:'9344c98a92ffaf89892e4522dcadca2cf00d56f6f1c6191031f107fc64ad0bb0'};
+  assert.equal(reviewedLoaderContract(sessionShell), 'configured-module-remotes-v1');
+  assert.equal(reviewedLoaderContract({...sessionShell, root:'erp'}), null);
+  assert.equal(reviewedLoaderContract({...sessionShell, expressionSha256:'0'.repeat(64)}), null);
   // The generator separately rejects a declaration that names a different adapter
   // than the audited profile; this helper only identifies the audited implementation.
   for (const altered of [

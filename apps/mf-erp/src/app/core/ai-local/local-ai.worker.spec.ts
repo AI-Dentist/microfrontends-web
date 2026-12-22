@@ -1,8 +1,15 @@
 import { vi } from 'vitest';
-import { LOCAL_EMBEDDINGS_MODEL } from './local-ai.protocol';
+import { LOCAL_EMBEDDINGS_MODEL, LOCAL_EMBEDDINGS_REVISION } from './local-ai.protocol';
 
-const mocks = vi.hoisted(() => ({ pipeline: vi.fn(), fetch: vi.fn(), AutoTokenizer: { from_pretrained: vi.fn() }, AutoModelForSequenceClassification: { from_pretrained: vi.fn() }, ZeroShotClassificationPipeline: vi.fn(), XLMRobertaTokenizer: vi.fn(), cache: { match: vi.fn(), put: vi.fn() }, env: { fetch: vi.fn(), allowLocalModels: true, allowRemoteModels: true, useBrowserCache: false, cacheKey: 'transformers-cache', backends: { onnx: { wasm: {} } } } }));
+const mocks = vi.hoisted(() => ({ pipeline: vi.fn(), fetch: vi.fn(), AutoTokenizer: { from_pretrained: vi.fn() }, AutoModelForSequenceClassification: { from_pretrained: vi.fn() }, ZeroShotClassificationPipeline: vi.fn(), XLMRobertaTokenizer: vi.fn(), AutoModel: { from_pretrained: vi.fn() }, BertTokenizer: vi.fn(), FeatureExtractionPipeline: vi.fn(), cache: { match: vi.fn(), put: vi.fn() }, env: { fetch: vi.fn(), allowLocalModels: true, allowRemoteModels: true, useBrowserCache: false, useWasmCache: true, cacheKey: 'transformers-cache', backends: { onnx: { wasm: {} } } } }));
 vi.mock('@huggingface/transformers', () => mocks);
+
+const EMBEDDINGS_ROOT = 'https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/751bff37182d3f1213fa05d7196b954e230abad9/';
+const CLASSIFIER_ROOT = 'https://huggingface.co/onnx-community/multilingual-MiniLMv2-L6-mnli-xnli-ONNX/resolve/ca5daf3d11b6c4b3143b1f4602a2edfb64c3ad7e/';
+const PINNED_JSON = [`${EMBEDDINGS_ROOT}tokenizer.json`, `${EMBEDDINGS_ROOT}tokenizer_config.json`, `${CLASSIFIER_ROOT}tokenizer.json`, `${CLASSIFIER_ROOT}tokenizer_config.json`];
+const fixture = (url: string) => url.endsWith('tokenizer_config.json')
+  ? { tokenizer_class: url.startsWith(EMBEDDINGS_ROOT) ? 'BertTokenizer' : 'XLMRobertaTokenizer', model_max_length: 512 }
+  : { model: { type: 'Unigram' } };
 
 // Pipeline contract tests only: no model artifacts or neural inference are downloaded.
 describe('dedicated local AI worker contract', () => {
@@ -12,31 +19,42 @@ describe('dedicated local AI worker contract', () => {
   let classify: ReturnType<typeof vi.fn>;
   beforeEach(async () => {
     vi.resetModules();
+    mocks.env.useWasmCache = true;
     messages = [];
     mocks.env.fetch = mocks.fetch.mockReset().mockRejectedValue(new Error('Unexpected resource request'));
     vi.stubGlobal('navigator', { userAgent: 'Worker fixture' });
     embed = vi.fn(async (texts: string[]) => ({ tolist: () => texts.map((text) => text.includes('muela') ? [1, 0] : [0, 1]) }));
     classify = vi.fn(async () => ({ labels: ['alquiler del consultorio', 'insumos odontológicos', 'servicios básicos', 'mantenimiento y reparación de equipos', 'otros gastos'], scores: [0.7, 0.2, 0.08, 0, 0.02] }));
     Object.assign(embed, { dispose: vi.fn(async () => undefined) });
-    mocks.cache.match.mockReset().mockImplementation(async (url: string) => new Response(JSON.stringify(url.endsWith('tokenizer_config.json') ? { tokenizer_class: 'XLMRobertaTokenizer', model_max_length: 512 } : { model: { type: 'Unigram' } })));
+    mocks.cache.match.mockReset().mockImplementation(async (url: string) => new Response(JSON.stringify(fixture(url))));
     mocks.cache.put.mockReset().mockResolvedValue(undefined);
     vi.stubGlobal('caches', { open: vi.fn(async () => mocks.cache) });
     mocks.XLMRobertaTokenizer.mockReset().mockImplementation(function () { return { fixture: 'tokenizer' }; });
     mocks.AutoTokenizer.from_pretrained.mockReset().mockResolvedValue({ fixture: 'tokenizer' });
     mocks.AutoModelForSequenceClassification.from_pretrained.mockReset().mockResolvedValue({ dispose: vi.fn(async () => undefined) });
     mocks.ZeroShotClassificationPipeline.mockReset().mockImplementation(function () { return classify; });
-    mocks.pipeline.mockReset().mockImplementation(async (task: string) => task === 'feature-extraction' ? embed : classify);
+    mocks.pipeline.mockReset().mockRejectedValue(new Error('Unpinned SDK pipeline preflight'));
+    mocks.BertTokenizer.mockReset().mockImplementation(function () { return { fixture: 'bert' }; });
+    mocks.AutoModel.from_pretrained.mockReset().mockResolvedValue({ dispose: vi.fn(async () => undefined) });
+    mocks.FeatureExtractionPipeline.mockReset().mockImplementation(function () { return embed; });
     vi.stubGlobal('addEventListener', (type: string, listener: any) => { if (type === 'message') receive = listener; });
     vi.stubGlobal('postMessage', (message: any) => messages.push(message));
     await import('./local-ai.worker');
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
   const init = { type: 'init', model: LOCAL_EMBEDDINGS_MODEL, allowRemote: true };
+  it('keeps model caching but leaves runtime requests to the release controller', () => {
+    expect(mocks.env.useBrowserCache).toBe(true);
+    expect(mocks.env.useWasmCache).toBe(false);
+    expect(mocks.AutoModel.from_pretrained).not.toHaveBeenCalled();
+  });
   it('uses exact q8 WASM embedding and Spanish NLI sessions, cache only, and single-flight initialization', async () => {
     expect(LOCAL_EMBEDDINGS_MODEL).toBe('Xenova/all-MiniLM-L6-v2');
     await Promise.all([receive({ data: init } as MessageEvent), receive({ data: init } as MessageEvent)]);
-    expect(mocks.pipeline).toHaveBeenCalledTimes(1);
-    expect(mocks.pipeline).toHaveBeenCalledWith('feature-extraction', 'Xenova/all-MiniLM-L6-v2', expect.objectContaining({ dtype: 'q8', device: 'wasm' }));
+    expect(mocks.AutoModel.from_pretrained).toHaveBeenCalledTimes(1);
+    expect(mocks.AutoModel.from_pretrained).toHaveBeenCalledWith('Xenova/all-MiniLM-L6-v2', expect.objectContaining({ dtype: 'q8', device: 'wasm', revision: LOCAL_EMBEDDINGS_REVISION }));
+    expect(mocks.FeatureExtractionPipeline).toHaveBeenCalledTimes(1);
+    expect(mocks.BertTokenizer).toHaveBeenCalledTimes(1);
     expect(mocks.XLMRobertaTokenizer).toHaveBeenCalledTimes(1);
     expect(mocks.AutoModelForSequenceClassification.from_pretrained).toHaveBeenCalledTimes(1);
     expect(mocks.AutoModelForSequenceClassification.from_pretrained).toHaveBeenCalledWith('onnx-community/multilingual-MiniLMv2-L6-mnli-xnli-ONNX', expect.objectContaining({ dtype: 'q8', device: 'wasm', revision: 'ca5daf3d11b6c4b3143b1f4602a2edfb64c3ad7e' }));
@@ -47,48 +65,56 @@ describe('dedicated local AI worker contract', () => {
     expect(mocks.env.useBrowserCache).toBe(true);
     expect(messages.at(-1)).toMatchObject({ type: 'status', status: 'ready' });
   });
-  it('never probes unpinned classifier metadata through the SDK pipeline preflight', async () => {
-    const probes: string[] = [];
-    // Installed SDK 4.3.1 preflight drops revision before its main config probe.
-    // This fixture models that observed request, not actual downloaded inference.
-    mocks.pipeline.mockImplementation(async (task: string) => {
-      if (task === 'zero-shot-classification') { probes.push('main'); throw new Error('Unpinned SDK metadata probe'); }
-      return embed;
-    });
-    mocks.AutoTokenizer.from_pretrained.mockImplementation(async () => {
-      probes.push('main/tokenizer_config.json'); throw new Error('Unpinned tokenizer metadata probe');
-    });
-    await receive({ data: init } as MessageEvent);
+  it.each([true, false])('requests every artifact at its pinned revision, never at main (allowRemote %s)', async (allowRemote) => {
+    // Installed SDK 4.3.1 pipeline() and AutoTokenizer drop revision before probing main.
+    mocks.AutoTokenizer.from_pretrained.mockRejectedValue(new Error('Unpinned tokenizer metadata probe'));
+    if (allowRemote) {
+      mocks.cache.match.mockResolvedValue(undefined);
+      mocks.fetch.mockImplementation(async (url: string) => new Response(JSON.stringify(fixture(url))));
+    }
+    await receive({ data: { ...init, allowRemote } } as MessageEvent);
     expect(messages.at(-1)).toMatchObject({ status: 'ready' });
-    expect(probes).toEqual([]);
-    const model = 'onnx-community/multilingual-MiniLMv2-L6-mnli-xnli-ONNX';
+    expect(LOCAL_EMBEDDINGS_REVISION).toBe('751bff37182d3f1213fa05d7196b954e230abad9');
+    expect(mocks.pipeline).not.toHaveBeenCalled();
     expect(mocks.AutoTokenizer.from_pretrained).not.toHaveBeenCalled();
-    const root = `https://huggingface.co/${model}/resolve/ca5daf3d11b6c4b3143b1f4602a2edfb64c3ad7e/`;
-    expect(mocks.cache.match.mock.calls.map(([url]) => url)).toEqual([`${root}tokenizer.json`, `${root}tokenizer_config.json`]);
+    expect(mocks.cache.match.mock.calls.map(([url]) => url)).toEqual(PINNED_JSON);
+    expect(mocks.fetch.mock.calls.map(([url]) => url)).toEqual(allowRemote ? PINNED_JSON : []);
+    expect(mocks.AutoModel.from_pretrained.mock.calls.map(([, options]) => options.revision)).toEqual(['751bff37182d3f1213fa05d7196b954e230abad9']);
+    expect(mocks.AutoModelForSequenceClassification.from_pretrained.mock.calls.map(([, options]) => options.revision)).toEqual(['ca5daf3d11b6c4b3143b1f4602a2edfb64c3ad7e']);
+    expect(mocks.BertTokenizer).toHaveBeenCalledWith({ model: { type: 'Unigram' } }, { tokenizer_class: 'BertTokenizer', model_max_length: 512 });
     expect(mocks.XLMRobertaTokenizer).toHaveBeenCalledWith({ model: { type: 'Unigram' } }, { tokenizer_class: 'XLMRobertaTokenizer', model_max_length: 512 });
-    expect(mocks.AutoModelForSequenceClassification.from_pretrained).toHaveBeenCalledWith(model,
-      expect.objectContaining({ revision: 'ca5daf3d11b6c4b3143b1f4602a2edfb64c3ad7e', dtype: 'q8', device: 'wasm' }));
+    expect(mocks.FeatureExtractionPipeline).toHaveBeenCalledWith(expect.objectContaining({ task: 'feature-extraction' }));
     expect(mocks.ZeroShotClassificationPipeline).toHaveBeenCalledWith(expect.objectContaining({ task: 'zero-shot-classification' }));
+  });
+
+  it('disposes the embedding model when its pipeline cannot be built', async () => {
+    const dispose = vi.fn(async () => undefined);
+    mocks.AutoModel.from_pretrained.mockResolvedValue({ dispose });
+    mocks.FeatureExtractionPipeline.mockImplementation(function () { throw new Error('pipeline fixture'); });
+    await receive({ data: init } as MessageEvent);
+    expect(messages.at(-1)).toMatchObject({ status: 'error' });
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(mocks.AutoModelForSequenceClassification.from_pretrained).not.toHaveBeenCalled();
   });
 
   it('loads online tokenizer cache misses anonymously at the pin and stores only validated responses', async () => {
     mocks.cache.match.mockResolvedValue(undefined);
-    const json = (url: string) => url.endsWith('tokenizer_config.json') ? { tokenizer_class: 'XLMRobertaTokenizer', model_max_length: 512 } : { model: { type: 'Unigram' } };
-    mocks.fetch.mockImplementation(async (url: string) => new Response(JSON.stringify(json(url))));
+    mocks.fetch.mockImplementation(async (url: string) => new Response(JSON.stringify(fixture(url))));
     await receive({ data: init } as MessageEvent);
     expect(messages.at(-1)).toEqual({ type: 'status', status: 'ready', progress: 100, device: 'wasm' });
-    expect(mocks.fetch).toHaveBeenCalledTimes(2);
-    expect(mocks.cache.put).toHaveBeenCalledTimes(2);
+    expect(mocks.fetch).toHaveBeenCalledTimes(4);
+    expect(mocks.cache.put).toHaveBeenCalledTimes(4);
     for (const [url, options] of mocks.fetch.mock.calls) {
-      expect(url).toMatch(/\/resolve\/ca5daf3d11b6c4b3143b1f4602a2edfb64c3ad7e\/tokenizer(?:_config)?\.json$/);
+      expect(PINNED_JSON).toContain(url);
       expect(options).toEqual({ credentials: 'omit' });
       const stored = mocks.cache.put.mock.calls.find(([key]) => key === url);
       expect(stored).toBeDefined();
-      expect(await stored![1].json()).toEqual(json(url));
+      expect(await stored![1].json()).toEqual(fixture(url));
     }
   });
   it('rejects an offline tokenizer cache miss after embedding hits without any resource fallback or ready', async () => {
-    modelCache(true); mocks.cache.match.mockResolvedValue(undefined);
+    modelCache(true);
+    mocks.cache.match.mockImplementation(async (url: string) => url.startsWith(EMBEDDINGS_ROOT) ? new Response(JSON.stringify(fixture(url))) : undefined);
     await receive({ data: { ...init, allowRemote: false } } as MessageEvent);
     expect(messages).toEqual([
       { type: 'status', status: 'loading', device: 'wasm' },
@@ -99,41 +125,48 @@ describe('dedicated local AI worker contract', () => {
     expect(mocks.AutoModelForSequenceClassification.from_pretrained).not.toHaveBeenCalled();
     expect((embed as any).dispose).toHaveBeenCalledTimes(1);
   });
-  it.each(['invalid JSON', 'invalid tokenizer'])('rejects %s before storing downloaded artifacts or exposing ready', async (failure) => {
-    mocks.cache.match.mockResolvedValue(undefined);
-    mocks.fetch.mockImplementation(async (url: string) => new Response(failure === 'invalid JSON' ? 'broken JSON' :
-      JSON.stringify(url.endsWith('tokenizer_config.json') ? { tokenizer_class: 'XLMRobertaTokenizer' } : { model: {} })));
-    if (failure === 'invalid tokenizer') mocks.XLMRobertaTokenizer.mockImplementation(function () { throw new Error('Invalid tokenizer fixture'); });
+  const onlyMissing = (root: string) => mocks.cache.match.mockImplementation(async (url: string) =>
+    url.startsWith(root) ? undefined : new Response(JSON.stringify(fixture(url))));
+  it.each([
+    ['embeddings', 'invalid JSON'], ['embeddings', 'invalid tokenizer'], ['classifier', 'invalid JSON'], ['classifier', 'invalid tokenizer'],
+  ])('rejects %s %s before storing downloaded artifacts or exposing ready', async (model, failure) => {
+    const embeddings = model === 'embeddings';
+    onlyMissing(embeddings ? EMBEDDINGS_ROOT : CLASSIFIER_ROOT);
+    mocks.fetch.mockImplementation(async (url: string) => new Response(failure === 'invalid JSON' ? 'broken JSON' : JSON.stringify(fixture(url))));
+    if (failure === 'invalid tokenizer') (embeddings ? mocks.BertTokenizer : mocks.XLMRobertaTokenizer).mockImplementation(function () { throw new Error('Invalid tokenizer fixture'); });
     await receive({ data: init } as MessageEvent);
     expect(messages).toEqual([
       { type: 'status', status: 'loading', device: 'wasm' },
       { type: 'status', status: 'error', error: 'No se pudieron cargar los modelos de IA local.' },
     ]);
     expect(mocks.cache.put).not.toHaveBeenCalled();
+    expect(mocks.AutoModel.from_pretrained).toHaveBeenCalledTimes(embeddings ? 0 : 1);
     expect(mocks.AutoModelForSequenceClassification.from_pretrained).not.toHaveBeenCalled();
-    expect((embed as any).dispose).toHaveBeenCalledTimes(1);
+    expect((embed as any).dispose).toHaveBeenCalledTimes(embeddings ? 0 : 1);
   });
-  it('does not claim ready when tokenizer persistence fails', async () => {
-    mocks.cache.match.mockResolvedValue(undefined);
-    mocks.fetch.mockImplementation(async (url: string) => new Response(JSON.stringify(url.endsWith('tokenizer_config.json') ?
-      { tokenizer_class: 'XLMRobertaTokenizer' } : { model: {} })));
+  it.each(['embeddings', 'classifier'])('does not claim ready when %s tokenizer persistence fails', async (model) => {
+    const embeddings = model === 'embeddings';
+    onlyMissing(embeddings ? EMBEDDINGS_ROOT : CLASSIFIER_ROOT);
+    mocks.fetch.mockImplementation(async (url: string) => new Response(JSON.stringify(fixture(url))));
     mocks.cache.put.mockRejectedValueOnce(new Error('Cache write denied'));
     await receive({ data: init } as MessageEvent);
     expect(messages.at(-1)).toEqual({ type: 'status', status: 'error', error: 'No se pudieron cargar los modelos de IA local.' });
     expect(messages.some((message) => message.status === 'ready')).toBe(false);
     expect(mocks.AutoModelForSequenceClassification.from_pretrained).not.toHaveBeenCalled();
-    expect((embed as any).dispose).toHaveBeenCalledTimes(1);
+    expect((embed as any).dispose).toHaveBeenCalledTimes(embeddings ? 0 : 1);
   });
   // Modeled SDK 4.3.1 guard/cache ordering, NOT real neural/browser cache evidence.
   function modelCache(complete: boolean) {
-    mocks.pipeline.mockImplementation(async (task: string) => {
+    const load = async () => {
       if (!mocks.env.allowLocalModels && !mocks.env.allowRemoteModels) throw new Error('Both sources disabled before cache');
       if (!complete) {
         await mocks.env.fetch('/models/fixture/config.json');
         throw new Error('Cache miss');
       }
-      return task === 'feature-extraction' ? embed : classify;
-    });
+      return { dispose: vi.fn(async () => undefined) };
+    };
+    mocks.AutoModel.from_pretrained.mockImplementation(load);
+    mocks.AutoModelForSequenceClassification.from_pretrained.mockImplementation(load);
   }
   it('initializes both sessions from a modeled completed cache offline', async () => {
     modelCache(true);
@@ -142,7 +175,7 @@ describe('dedicated local AI worker contract', () => {
       { type: 'status', status: 'loading', device: 'wasm' },
       { type: 'status', status: 'ready', progress: 100, device: 'wasm' },
     ]);
-    expect(mocks.pipeline).toHaveBeenCalledTimes(1);
+    expect(mocks.AutoModel.from_pretrained).toHaveBeenCalledTimes(1);
     expect(mocks.XLMRobertaTokenizer).toHaveBeenCalledTimes(1);
     expect(mocks.AutoModelForSequenceClassification.from_pretrained).toHaveBeenCalledTimes(1);
     expect(mocks.env.allowRemoteModels).toBe(false);
@@ -172,9 +205,9 @@ describe('dedicated local AI worker contract', () => {
   });
   it('waits for both real session promises before ready and reports actual progress', async () => {
     let release!: () => void;
-    mocks.pipeline.mockImplementation(async (_task: string, _model: string, options: any) => {
+    mocks.AutoModel.from_pretrained.mockImplementation(async (_model: string, options: any) => {
       options.progress_callback({ status: 'progress', progress: 37 });
-      return embed;
+      return { dispose: vi.fn(async () => undefined) };
     });
     mocks.AutoModelForSequenceClassification.from_pretrained.mockImplementation(async (_model: string, options: any) => {
       options.progress_callback({ status: 'progress', progress: 37 });
@@ -203,7 +236,7 @@ describe('dedicated local AI worker contract', () => {
     expect(messages.at(-1)).toEqual({ type: 'classify-result', requestId: 9, result: { category: 'ALQUILER', score: 0.7, scores: { ALQUILER: 0.7, INSUMOS: 0.2, SERVICIOS_BASICOS: 0.08, MANTENIMIENTO: 0, OTROS: 0.02 } } });
   });
   it('fails visibly on session or model-output failure with no manufactured category', async () => {
-    mocks.pipeline.mockRejectedValueOnce(new Error('session unavailable'));
+    mocks.AutoModel.from_pretrained.mockRejectedValueOnce(new Error('session unavailable'));
     await receive({ data: init } as MessageEvent);
     expect(messages.at(-1)).toMatchObject({ status: 'error' });
     expect(messages.some((m) => m.status === 'ready')).toBe(false);

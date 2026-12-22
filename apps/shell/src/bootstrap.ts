@@ -10,6 +10,7 @@ import { AuthService } from './auth.service';
 import type { AuthSession } from './auth-session.mjs';
 import { ModulePage } from './module-page';
 import { activeLink, groups } from './workspace-nav.mjs';
+import { createOfflineSession } from './offline-session.mjs';
 
 @Component({ standalone: true, imports: [RouterLink], template: `
   <div class="page-heading"><div><h1>Espacio de trabajo</h1><p>Gestión, operaciones y atención clínica de la clínica en un solo lugar.</p></div></div>
@@ -226,6 +227,8 @@ export function createErpHostCapability(session: Pick<AuthSession, 'getAccessTok
 
 export function bootstrap(config: PlatformConfigV1) {
   const authSession = initializeAuthentication(config);
+  // Created before any consumer so it observes every session transition of this tab.
+  const offline = createOfflineSession(authSession, config.oidc?.issuer ?? null);
   const erp = config.remotes.find(r => r.id === 'erp')!;
   let styleReady: Promise<void> | undefined;
   function erpStyles(): Promise<void> {
@@ -274,16 +277,11 @@ export function bootstrap(config: PlatformConfigV1) {
         const module = await loadRemoteModule({ remoteEntry: erp.entry, exposedModule: './OfflineRoutes' });
         await erpStyles();
         if (typeof module.createOfflineRoutes !== 'function') throw Error('Invalid offline routes');
-        const issuer = config.oidc?.issuer ?? null;
         const children = module.createOfflineRoutes({
           endpoint: erp.apiBaseUrl,
           // Activation only uses a live session; the signed grant never becomes API auth.
-          getOnlineContext: () => {
-            const snapshot = authSession.snapshot();
-            const token = authSession.getAccessToken();
-            if (!issuer || snapshot.status !== 'authenticated' || !snapshot.subject || !token) return null;
-            return { token, identityIssuer: issuer, identitySubject: snapshot.subject, epoch: authSession.snapshot().subject };
-          },
+          getOnlineContext: offline.getOnlineContext,
+          subscribeSessionChange: offline.subscribeSessionChange,
         });
         if (!Array.isArray(children)) throw Error('Invalid offline routes');
         return [...children, { path: '**', component: Missing }];

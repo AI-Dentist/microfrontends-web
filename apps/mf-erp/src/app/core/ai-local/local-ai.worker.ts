@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
-import { env, pipeline, XLMRobertaTokenizer, AutoModelForSequenceClassification, ZeroShotClassificationPipeline, type FeatureExtractionPipeline } from '@huggingface/transformers';
+import { env, AutoModel, AutoModelForSequenceClassification, BertTokenizer, FeatureExtractionPipeline, XLMRobertaTokenizer, ZeroShotClassificationPipeline } from '@huggingface/transformers';
 import {
-  EXPENSE_LABELS, LOCAL_CLASSIFIER_MODEL, LOCAL_CLASSIFIER_REVISION, LOCAL_EMBEDDINGS_MODEL,
+  EXPENSE_LABELS, LOCAL_CLASSIFIER_MODEL, LOCAL_CLASSIFIER_REVISION, LOCAL_EMBEDDINGS_MODEL, LOCAL_EMBEDDINGS_REVISION,
   type ClassificationScores, type LocalAiRequest, type LocalAiResponse,
 } from './local-ai.protocol';
 import { resolveOrtWasmPaths } from './onnx-runtime-paths';
@@ -11,6 +11,8 @@ import { EXPENSE_CATEGORIES, rankBySimilarity } from './semantic-math';
 // Never probe the shell/backend's /models directory. HF's Cache API handles artifact reuse.
 env.allowLocalModels = false;
 env.useBrowserCache = true;
+// Keep model caching, but let the release controller verify ORT code and WASM by URL.
+env.useWasmCache = false;
 const fetchModelResource = env.fetch;
 const denyOfflineResource = async (): Promise<never> => { throw new Error('Offline model resource cache miss'); };
 if (env.backends.onnx.wasm) {
@@ -30,13 +32,15 @@ const MAX_VECTORS = 2048;
 let work = Promise.resolve();
 const post = (message: LocalAiResponse) => postMessage(message);
 
-async function loadClassifierTokenizer(allowRemote: boolean) {
+type TokenizerClass = typeof BertTokenizer | typeof XLMRobertaTokenizer;
+
+async function loadTokenizer(Tokenizer: TokenizerClass, tokenizerClass: string, model: string, revision: string, allowRemote: boolean) {
   // All SDK 4.3 tokenizer loaders discover files at main before honoring revision.
   // Use the public constructor with exact pinned JSON and the SDK's browser cache.
   const cache = await caches.open(env.cacheKey);
   const resources = [];
   for (const file of ['tokenizer.json', 'tokenizer_config.json']) {
-    const url = `https://huggingface.co/${LOCAL_CLASSIFIER_MODEL}/resolve/${LOCAL_CLASSIFIER_REVISION}/${file}`;
+    const url = `https://huggingface.co/${model}/resolve/${revision}/${file}`;
     const cached = await cache.match(url);
     if (!cached && !allowRemote) throw new Error('Offline tokenizer cache miss');
     const response = cached ?? await env.fetch(url, { credentials: 'omit' });
@@ -45,11 +49,28 @@ async function loadClassifierTokenizer(allowRemote: boolean) {
     if (!json || typeof json !== 'object' || Array.isArray(json)) throw new Error('Invalid tokenizer JSON');
     resources.push({ url, json, response: cached ? null : response });
   }
-  if (resources[1].json.tokenizer_class !== 'XLMRobertaTokenizer') throw new Error('Unsupported classifier tokenizer');
-  const tokenizer = new XLMRobertaTokenizer(resources[0].json, resources[1].json);
+  if (resources[1].json.tokenizer_class !== tokenizerClass) throw new Error('Unsupported tokenizer');
+  const tokenizer = new Tokenizer(resources[0].json, resources[1].json);
   // Invalid JSON/tokenizers never enter cache. Persistence failure is not ready.
   for (const resource of resources) if (resource.response) await cache.put(resource.url, resource.response);
   return tokenizer;
+}
+
+// SDK 4.3's pipeline() and AutoTokenizer file-discovery preflights omit revision. Public
+// direct loaders pin every artifact instead of probing unversioned main.
+async function loadPinned<M extends { dispose(): Promise<unknown> }, P>(
+  loader: { from_pretrained(id: string, options: object): Promise<M> }, id: string, revision: string,
+  tokenizer: () => Promise<InstanceType<TokenizerClass>>, build: (model: M, tokenizer: InstanceType<TokenizerClass>) => P,
+  progress: (info: { status: string; progress?: number }) => void,
+) {
+  const loadedTokenizer = await tokenizer();
+  const model = await loader.from_pretrained(id, { dtype: 'q8', device: 'wasm', revision, progress_callback: progress });
+  try {
+    return build(model, loadedTokenizer);
+  } catch (error) {
+    await model.dispose();
+    throw error;
+  }
 }
 
 function load(allowRemote: boolean) {
@@ -69,24 +90,15 @@ function load(allowRemote: boolean) {
   };
   sessions = (async () => {
     // Sequential creation bounds peak initialization memory; the promise single-flights both.
-    const extractor = await pipeline('feature-extraction', LOCAL_EMBEDDINGS_MODEL, {
-      dtype: 'q8', device: 'wasm', progress_callback: progress,
-    });
+    const extractor = await loadPinned(AutoModel, LOCAL_EMBEDDINGS_MODEL, LOCAL_EMBEDDINGS_REVISION,
+      () => loadTokenizer(BertTokenizer, 'BertTokenizer', LOCAL_EMBEDDINGS_MODEL, LOCAL_EMBEDDINGS_REVISION, allowRemote),
+      (model, tokenizer) => new FeatureExtractionPipeline({ task: 'feature-extraction', model, tokenizer }), progress);
     try {
-      // SDK 4.3's pipeline file-discovery preflight omits revision. Public direct
-      // loaders pin every classifier artifact instead of probing unversioned main.
-      const options = { dtype: 'q8' as const, device: 'wasm' as const,
-        revision: LOCAL_CLASSIFIER_REVISION, progress_callback: progress };
-      const tokenizer = await loadClassifierTokenizer(allowRemote);
-      const model = await AutoModelForSequenceClassification.from_pretrained(LOCAL_CLASSIFIER_MODEL, options);
-      try {
-        const classifier = new ZeroShotClassificationPipeline({ task: 'zero-shot-classification', model, tokenizer });
-        post({ type: 'status', status: 'ready', progress: 100, device: 'wasm' });
-        return { extractor, classifier };
-      } catch (error) {
-        await model.dispose();
-        throw error;
-      }
+      const classifier = await loadPinned(AutoModelForSequenceClassification, LOCAL_CLASSIFIER_MODEL, LOCAL_CLASSIFIER_REVISION,
+        () => loadTokenizer(XLMRobertaTokenizer, 'XLMRobertaTokenizer', LOCAL_CLASSIFIER_MODEL, LOCAL_CLASSIFIER_REVISION, allowRemote),
+        (model, tokenizer) => new ZeroShotClassificationPipeline({ task: 'zero-shot-classification', model, tokenizer }), progress);
+      post({ type: 'status', status: 'ready', progress: 100, device: 'wasm' });
+      return { extractor, classifier };
     } catch (error) {
       await extractor.dispose();
       throw error;

@@ -61,7 +61,13 @@ const reviewed = {
   e1f90709d486cdb65a502f532ab2a944cf8a723465c67ef55786ebeadac6e778: {root:'shell',adapter:'configured-module-remotes-v1',expressions:['ec0649c24ca93a4e8c82784d28ecfd1fd58e765ed3e5295c2f85bb1b9b5b5bbf']},
   // T3 offline entry: same audited module-page loader body, new emitted chunk.
   eb6ba47c379b2a7f95051924674a09441bcb1a133498760673f25b7df39eda07: {root:'shell',adapter:'configured-module-remotes-v1',expressions:['ec0649c24ca93a4e8c82784d28ecfd1fd58e765ed3e5295c2f85bb1b9b5b5bbf']},
-  f529a1be17c97404a932dd90ec27e6e46900904116ae8106bfab9d890cf00fb7: {root:'erp',adapter:'owned-ort-wasm-paths-v1',expressions:['4bbdec37cc76f91eda7a44be508fc2222145d558a547e0ed7a6ac55ee671736c']},
+  // Updated shell navigation and role signaling; same route-to-config entry lookup.
+  '0c2381759ee8776dd921417bf14fe21d58cab0414530c422979d0c5df839a0f3': {root:'shell',adapter:'configured-module-remotes-v1',expressions:['ec0649c24ca93a4e8c82784d28ecfd1fd58e765ed3e5295c2f85bb1b9b5b5bbf']},
+  '9344c98a92ffaf89892e4522dcadca2cf00d56f6f1c6191031f107fc64ad0bb0': {root:'shell',adapter:'configured-module-remotes-v1',expressions:['ec0649c24ca93a4e8c82784d28ecfd1fd58e765ed3e5295c2f85bb1b9b5b5bbf']},
+  // Same executable bytes with and without the trailing ORT license banner.
+  // Both disable SDK runtime caching before creating any model session.
+  'a787e632198a17cd6c822f4ef7ca88e293da378745edd7cd42573f3f8d59488a': {root:'erp',adapter:'owned-ort-wasm-paths-v1',expressions:['4bbdec37cc76f91eda7a44be508fc2222145d558a547e0ed7a6ac55ee671736c']},
+  'bf08073a06c4dea224f6514810fecf8de8a06172e0de16107e4851f0a517bbdd': {root:'erp',adapter:'owned-ort-wasm-paths-v1',expressions:['4bbdec37cc76f91eda7a44be508fc2222145d558a547e0ed7a6ac55ee671736c']},
 };
 export function reviewedLoaderContract(site) {
   const entry=reviewed[site.moduleSha256];

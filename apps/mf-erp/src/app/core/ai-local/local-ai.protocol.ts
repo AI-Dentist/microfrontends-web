@@ -1,6 +1,7 @@
 import { ExpenseCategory, RankedItem } from './semantic-math';
 
 export const LOCAL_EMBEDDINGS_MODEL = 'Xenova/all-MiniLM-L6-v2';
+export const LOCAL_EMBEDDINGS_REVISION = '751bff37182d3f1213fa05d7196b954e230abad9';
 export const LOCAL_CLASSIFIER_MODEL = 'onnx-community/multilingual-MiniLMv2-L6-mnli-xnli-ONNX';
 export const LOCAL_CLASSIFIER_REVISION = 'ca5daf3d11b6c4b3143b1f4602a2edfb64c3ad7e';
 export const EXPENSE_LABELS = {
