@@ -187,9 +187,13 @@ export class OfflineWorkspacePage {
     const generation = this.viewGeneration;
     try {
       const next = await (await this.engine()).status();
-      if (generation === this.viewGeneration && !this.destroyed) await this.acceptState(next);
+      if (generation !== this.viewGeneration || this.destroyed) return;
+      if (this.message() === storageUnavailable) this.message.set('');
+      await this.acceptState(next);
     } catch {
-      if (generation === this.viewGeneration && !this.destroyed) this.lock();
+      if (generation !== this.viewGeneration || this.destroyed) return;
+      this.lock();
+      this.message.set(storageUnavailable);
     }
   }
   ngAfterViewInit() {
@@ -205,7 +209,7 @@ export class OfflineWorkspacePage {
       });
       this.timer = setInterval(this.resume, 15000);
       void this.refresh();
-    }).catch(() => this.message.set('No se pudo abrir el almacenamiento local.'));
+    }).catch(() => this.message.set(storageUnavailable));
   }
   ngOnDestroy() {
     this.destroyed = true;
@@ -377,6 +381,7 @@ export class OfflineWorkspacePage {
   lock() { clearTimeout(this.deadline); this.invalidateSearch(); this.viewGeneration++; this.cached.set([]); this.cacheMessage.set(''); const state = this.workspace?.lock(); if (state) this.state.set(state); }
   retire() { this.lock(); void this.run(workspace => workspace.retire()); }
 }
+const storageUnavailable = 'No se pudo abrir el almacenamiento local.';
 function message(error: unknown) {
   const code = (error as { code?: string })?.code ?? '';
   if (code === 'OFFLINE_PIN_INVALID') return 'El PIN debe tener exactamente 6 dígitos.';
