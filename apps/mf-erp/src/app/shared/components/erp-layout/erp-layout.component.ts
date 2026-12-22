@@ -17,6 +17,7 @@ export const ERP_NAV_ITEMS: ErpNavItem[] = [
   { path: 'kpis', label: 'KPIs' },
   { path: 'billing', label: 'Cobros' },
   { path: 'agent-console', label: 'Agente y reportes' },
+  { path: 'supervisor', label: 'Supervisor de negocio' },
   { path: 'catalogs', label: 'Catálogos' },
 ];
 

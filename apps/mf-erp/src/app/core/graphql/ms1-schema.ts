@@ -7,6 +7,8 @@
 // mirror platform-infrastructure/contracts/graphql/ms1-erp.graphql; other definitions are unchanged.
 // Additive executive KPIs (obtenerKpisFinancieros and types) mirror platform-infrastructure/odd/tasks/executive-kpis.md S5 pending backend T1.
 // Additive manual reporting operations (listarEntidadesReporte, generarReporteManual and types) mirror platform-infrastructure/odd/tasks/report-builder.md S2 pending backend T1.
+// Additive Business Supervisor operations (crear/pausar/reanudar/cancelarMonitoreoNegocio, listarMonitoreosNegocio,
+// listarEjecucionesMonitoreo and types) mirror the unpublished ms-erp supervisor-graphql branch schema.graphqls verbatim (ADMIN only).
 // Whitespace/descriptions compacted below; names, types, defaults and nullability preserved.
 // Refresh deliberately from the backend source; never change this to accommodate frontend documents.
 export const MS1_SCHEMA_SDL = `
@@ -55,6 +57,15 @@ type KpiCuotaVencida { cuotaId: UUID! ordenCobroId: UUID! pacienteId: UUID! paci
 type KpiServicioRanking { servicioId: UUID! nombre: String! cantidad: Int! montoBs: BigDecimal! }
 type KpiFlujoDia { fecha: Date! ingresosBs: BigDecimal! egresosBs: BigDecimal! saldoBs: BigDecimal! }
 type KpiFlujoCaja { totalIngresosBs: BigDecimal! totalEgresosBs: BigDecimal! saldoNetoBs: BigDecimal! seriePorDia: [KpiFlujoDia!]! }
+enum EstadoMonitoreoNegocio { ACTIVE PAUSED CANCELLED }
+enum SenalMonitoreoNegocio { OVERDUE_DEBT FALLING_INCOME STOCK_SHORTAGE }
+enum EstadoHallazgoMonitoreo { DETECTED NOT_DETECTED UNAVAILABLE }
+enum EstadoEjecucionMonitoreo { EVALUATING COMPLETED SUPERSEDED ABANDONED FAILED }
+enum ResultadoNotificacionMonitoreo { NOT_ATTEMPTED SUPPRESSED_UNCHANGED NO_DETECTION DISABLED NOT_CONFIGURED INVALID_DECISION WEBHOOK_ACCEPTED WEBHOOK_REJECTED UNCONFIRMED }
+type MonitoreoNegocio { id: UUID! estado: EstadoMonitoreoNegocio! frecuenciaMinutos: Int! senales: [SenalMonitoreoNegocio!]! proximaEjecucion: DateTime }
+type EjecucionMonitoreo { eventoId: UUID! vencimiento: DateTime! evaluadaEn: DateTime estado: EstadoEjecucionMonitoreo! hallazgos: [HallazgoMonitoreo!]! notificacion: NotificacionMonitoreo! }
+type HallazgoMonitoreo { senal: SenalMonitoreoNegocio! estado: EstadoHallazgoMonitoreo! mensaje: String! recomendacion: String }
+type NotificacionMonitoreo { resultado: ResultadoNotificacionMonitoreo! aceptadaPorN8n: Boolean! entregaConfirmada: Boolean! }
 type KpiCobranzaMetodo { metodoPago: MetodoPago! cantidad: Int! montoBs: BigDecimal! porcentajeMonto: Float! montoNominal: Boolean! }
 
 type Query {
@@ -77,6 +88,8 @@ type Query {
   obtenerMiUsuarioId: UUID!
   obtenerOrdenCobroDetalle(id: UUID!): OrdenCobro
   obtenerPacientePorId(id: UUID!): Paciente
+  listarMonitoreosNegocio: [MonitoreoNegocio!]!
+  listarEjecucionesMonitoreo(monitoreoId: UUID!, limite: Int = 20): [EjecucionMonitoreo!]!
 }
 type Mutation {
   ejecutarAgenteErp(instruccion: String!, modoAutonomoMonitoreo: Boolean = false): AgenteInteraccionResponse!
@@ -108,6 +121,10 @@ type Mutation {
   simularConfirmacionQrDev(pagofacilTransactionId: String!): Recibo!
   verificarPagoQrPagoFacil(pagofacilTransactionId: String!): Recibo
   vincularIdentidadUsuario(input: VincularIdentidadUsuarioInput!): UUID!
+  crearMonitoreoNegocio(instruccion: String!): MonitoreoNegocio!
+  pausarMonitoreoNegocio(monitoreoId: UUID!): MonitoreoNegocio!
+  reanudarMonitoreoNegocio(monitoreoId: UUID!): MonitoreoNegocio!
+  cancelarMonitoreoNegocio(monitoreoId: UUID!): MonitoreoNegocio!
 }
 input ActualizarConsultorioInput { codigo: String! estado: String nombre: String! ubicacion: String }
 input ActualizarEspecialidadInput { codigo: String! descripcion: String nombre: String! }

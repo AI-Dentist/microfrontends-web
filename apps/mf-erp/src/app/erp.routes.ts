@@ -45,6 +45,12 @@ export function createErpRoutes(config: ErpGraphqlConfig = {}): Routes {
           import('./features/agent-console/agent-console.component').then((m) => m.AgentConsoleComponent),
       },
       {
+        path: 'supervisor',
+        title: 'Supervisor de negocio',
+        loadComponent: () =>
+          import('./features/business-supervisor/business-supervisor.component').then((m) => m.BusinessSupervisorComponent),
+      },
+      {
         path: 'catalogs',
         children: [
           {
