@@ -79,7 +79,11 @@ The conditional candidate carries `runtimePolicy` with adapter
   JS/CSS roots, without entering the ERP cache or widening the native loader set.
 - **`owned-ort-wasm-paths-v1`:** the reviewed owned worker initializer fixes the
   two `onnx/` variants, one thread and no proxy. Its message API cannot supply
-  module paths. All five owned resources are declared; raw SDK MJS bytes must
+  module paths. Model caching stays enabled, but `env.useWasmCache = false`
+  prevents the SDK from supplying executable MJS blobs or WASM bytes from its
+  model cache. ORT requests the owned URLs instead. Digest verification requires
+  a controlling service worker and a complete public release.
+  All five owned resources are declared; raw SDK MJS bytes must
   match the cached SDK before browser-unreachable Node imports are classified.
 
 Reviewed module/expression fingerprints identify these particular implementations;
@@ -342,3 +346,61 @@ and destroys the ciphertext for anyone who confirms it, so it is a deliberate
 destructive action rather than an owner-protected one; and a later reactivation
 reopens ciphertext that may be **older than the current signed window**, so pending
 data must always be shown with its age.
+
+## Consultation-only web integration (local candidate)
+
+The `/offline/erp` screen retains its existing signed activation, six-digit PIN and per-owner encrypted vault. After activation/unlock, **Guardar datos para consulta** explicitly queries the authenticated ERP and saves capability-gated, allowlisted projections into a separate AES-GCM business slot with transactional revision CAS. It does not register patients, orders, cash or expenses, expose pending forms, or load the sync engine. The local grant never becomes API authentication; requests use only the transient current host capability, and reject identity/epoch changes and GraphQL errors before writes.
+
+ADMIN/RECEPCIONISTA can cache patients when their signed grant includes PATIENTS. CAJERO cannot cache/read/list full PATIENTS; it can retain only minimal patient id/label references permitted by MANUAL_ORDERS plus its financial projections. No signed receipt URLs, credentials or arbitrary response fields enter the cache. Services/order/quota/movement money is captured from raw JSON numeric lexemes into exact decimal strings before binary-number conversion. Existing GraphQL queries/permissions remain authoritative; no account linkage or automatic user provisioning is implemented.
+
+After PIN unlock, cached records appear read-only in the current page, with capture time and explicit staleness/identity limitations. Capture time is the device observation, not server freshness. Financial movements cover the preceding 30 days of capture, not the current accounting balance or an open cash register. Updating the cache is per record, not an all-or-nothing snapshot: a storage failure can retain older/partial rows, and the UI does not report complete success. Absent rows are not inferred deleted or current; this is historical consultation. Lock, expiry, retirement and role renewal keep the existing vault guards; displayed decrypted projections clear on lock/permission refresh and retain ciphertext unless the existing explicitly confirmed purge is chosen.
+
+Historical T1b supplemental-zero and other sync-verifier outcomes remain unchanged; they are not acceptance of this new candidate. Independent security/concurrency review, actual browser disconnect/reload/PIN checks, offline public-asset availability and separately authorized deployment remain parent-owned prerequisites. No production identity link, live credentials, SSH or deployment is performed by this implementation.
+
+## Offline demo script (synthetic signer and data)
+
+Build Shell and ERP (`ng build` in `apps/shell` and `apps/mf-erp`), then run:
+
+```text
+node scripts/tests/erp-offline-demo.mjs <output-dir>
+```
+
+It serves the builds on loopback with a fake OIDC provider, stub GraphQL and an
+ephemeral RS256 grant signer, in real Chromium. It needs internet for the model
+warm-up only (`huggingface.co`, the model ids in `local-ai.protocol.ts`). The
+classifier and embeddings models both use pinned revisions. It writes
+`result.json` and screenshots, and exits nonzero on any failure.
+`ERP_DEMO_TIMEOUT_MS` bounds the run (default 900000).
+
+Current state: **Offline consultation verified locally with a synthetic signer.**
+Chromium saved nine encrypted rows, searched offline with the already-loaded
+model without network requests, then closed and reopened with both loopback
+servers and networking off. The locked view hid the rows, a wrong PIN failed,
+and the correct PIN restored all nine rows for consultation only. After restart,
+«quiero los dientes más blancos» returned «Blanqueamiento dental SINT» first.
+The search requested three local release assets and made no forbidden requests.
+Locking removed the results and rows. The scan found no fixture markers in two
+IndexedDB records, 241 cache entries or local/session storage.
+This does not validate the production signer or transactional synchronization.
+
+The integrated public-release browser check covered 228 assets, boot after offline
+reload, exclusion of private data from the public cache, rejection of an
+unknown target and preservation of the prior release after a partial update.
+
+### Search after reopening
+
+Warm both pinned models online in the same browser profile and origin. Save
+the consultation before disconnecting. After reopening, unlock with the PIN
+and choose **Buscar con IA local**. Only the names of cached services are
+searched, and only with the MANUAL_ORDERS capability. Do not enter patient
+or financial details. The search expands the query with related word forms
+from authorized names before applying the model's similarity threshold. It
+then prefers shared word families among the returned matches, preserving
+model order for ties. If model files are missing, the page reports that
+local search is unavailable instead of contacting an API.
+
+Hiding the tab locks the workspace. Locking also clears the query and results
+and disposes the search worker. Renewal in another tab requires a fresh PIN
+at the next authorization check. Capture validates the live session for each
+write; if it changes, previously committed encrypted rows are not rolled back.
+The transient session generation does not replace the persisted PIN owner.
