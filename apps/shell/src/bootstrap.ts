@@ -90,9 +90,11 @@ const ROUTE_FACTORY = new InjectionToken<() => Routes>('platform route factory')
             @for (group of groups; track group.label) {
               <section><h2 class="nav-label">{{group.label}}</h2>
                 @for (link of group.links; track link.path) {
-                  <a [routerLink]="link.path" [attr.aria-current]="current()?.path === link.path ? 'page' : null" (click)="closeMobileNav()">
-                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="link.icon" /></svg>{{link.label}}
-                  </a>
+                  @if (link.path !== '/erp/supervisor' || auth.state().roles.includes('ADMIN')) {
+                    <a [routerLink]="link.path" [attr.aria-current]="current()?.path === link.path ? 'page' : null" (click)="closeMobileNav()">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="link.icon" /></svg>{{link.label}}
+                    </a>
+                  }
                 }
               </section>
             }

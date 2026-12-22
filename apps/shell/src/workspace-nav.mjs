@@ -21,7 +21,10 @@ export const groups = [
     { label: 'Odontograma', path: '/clinical/odontograma', icon: 'M5 5c2-3 5-1 7 0 2-1 5-3 7 0 2 4-1 6-2 11-1 5-3 6-4 1l-1-3-1 3c-1 5-3 4-4-1C6 11 3 9 5 5z' },
     { label: 'Estudios', path: '/clinical/estudios', icon: 'M5 3h10l4 4v14H5z M15 3v5h4 M8 13h8 M8 17h6' },
   ] },
-  { label: 'Inteligencia', links: [{ label: 'Agente y reportes', path: '/erp/agent-console', icon: 'M4 5h16v12H9l-5 4z M8 9h8 M8 13h5' }] },
+  { label: 'Inteligencia', links: [
+    { label: 'Agente y reportes', path: '/erp/agent-console', icon: 'M4 5h16v12H9l-5 4z M8 9h8 M8 13h5' },
+    { label: 'Supervisor de negocio', path: '/erp/supervisor', icon: 'M3 12h4l3-8 4 16 3-8h4' },
+  ] },
   { label: 'Sin conexión', links: [{ label: 'Trabajo sin conexión', path: '/offline/erp', icon: 'M3 3l18 18 M8 8a10 10 0 0 1 13 2 M5 12a7 7 0 0 1 7-2 M8 15a4 4 0 0 1 5-1 M12 19h.01' }] },
 ];
 

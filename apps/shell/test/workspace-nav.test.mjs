@@ -12,11 +12,17 @@ test('workspace navigation contains the requested real routes', () => {
     ['Pacientes y catálogos', [['Pacientes', '/erp/catalogs/patients'], ['Médicos y consultorios', '/erp/catalogs/doctors'], ['Aranceles', '/erp/catalogs/services'], ['Empresa y seguridad', '/erp/catalogs/company']]],
     ['Operaciones', [['Agenda', '/operations/citas'], ['Horarios', '/operations/horarios'], ['Inventario', '/operations/stock']]],
     ['Clínica', [['Consultas', '/clinical/consultas'], ['Historias clínicas', '/clinical/consulta'], ['Odontograma', '/clinical/odontograma'], ['Estudios', '/clinical/estudios']]],
-    ['Inteligencia', [['Agente y reportes', '/erp/agent-console']]],
+    ['Inteligencia', [['Agente y reportes', '/erp/agent-console'], ['Supervisor de negocio', '/erp/supervisor']]],
     ['Sin conexión', [['Trabajo sin conexión', '/offline/erp']]],
   ]);
   const icons = groups.flatMap(group => group.links.map(link => link.icon));
   assert.equal(new Set(icons).size, icons.length);
+});
+
+test('the supervisor has a distinct ADMIN link in the hosted menu', () => {
+  assert.equal(activeLink('/erp/supervisor')?.label, 'Supervisor de negocio');
+  assert.equal(activeLink('/erp/agent-console')?.label, 'Agente y reportes');
+  assert.ok(shellSource.includes("@if (link.path !== '/erp/supervisor' || auth.state().roles.includes('ADMIN'))"));
 });
 
 test('active link uses longest segment prefix and ignores query and fragment', () => {
