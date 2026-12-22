@@ -88,6 +88,8 @@ const reviewed = {
   // Updated shell navigation and role signaling; same route-to-config entry lookup.
   '0c2381759ee8776dd921417bf14fe21d58cab0414530c422979d0c5df839a0f3': {root:'shell',adapter:'configured-module-remotes-v1',expressions:['ec0649c24ca93a4e8c82784d28ecfd1fd58e765ed3e5295c2f85bb1b9b5b5bbf']},
   '9344c98a92ffaf89892e4522dcadca2cf00d56f6f1c6191031f107fc64ad0bb0': {root:'shell',adapter:'configured-module-remotes-v1',expressions:['ec0649c24ca93a4e8c82784d28ecfd1fd58e765ed3e5295c2f85bb1b9b5b5bbf']},
+  // Linux image build of the entry above; only the emitted name of one byte-identical import differs.
+  '56f116e652a01fed40e07df01b2732fcab92d47cc0700b0f1fa36ee4b785165a': {root:'shell',adapter:'configured-module-remotes-v1',expressions:['ec0649c24ca93a4e8c82784d28ecfd1fd58e765ed3e5295c2f85bb1b9b5b5bbf']},
   // Same executable bytes with and without the trailing ORT license banner.
   // Both disable SDK runtime caching before creating any model session.
   'f0cf7d8e643812bf2111e3a05b959b90d90fc41f1f77785ede87837cdc6c7f4e': {root:'erp',adapter:'owned-ort-wasm-paths-v1',expressions:['4bbdec37cc76f91eda7a44be508fc2222145d558a547e0ed7a6ac55ee671736c']},

@@ -408,6 +408,11 @@ test('reviewed runtime profiles admit only their audited emitted implementations
   assert.equal(reviewedLoaderContract({...currentShell, expressionSha256:'0'.repeat(64)}), null);
   const sessionShell = {...t3Build, moduleSha256:'9344c98a92ffaf89892e4522dcadca2cf00d56f6f1c6191031f107fc64ad0bb0'};
   assert.equal(reviewedLoaderContract(sessionShell), 'configured-module-remotes-v1');
+  // Linux image build: only the emitted name of one byte-identical import differs from sessionShell.
+  const linuxShell = {...sessionShell, moduleSha256:'56f116e652a01fed40e07df01b2732fcab92d47cc0700b0f1fa36ee4b785165a'};
+  assert.equal(reviewedLoaderContract(linuxShell), 'configured-module-remotes-v1');
+  assert.equal(reviewedLoaderContract({...linuxShell, root:'erp'}), null);
+  assert.equal(reviewedLoaderContract({...linuxShell, expressionSha256:'0'.repeat(64)}), null);
   assert.equal(reviewedLoaderContract({...sessionShell, root:'erp'}), null);
   assert.equal(reviewedLoaderContract({...sessionShell, expressionSha256:'0'.repeat(64)}), null);
   // The generator separately rejects a declaration that names a different adapter
