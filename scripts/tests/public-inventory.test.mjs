@@ -158,7 +158,10 @@ test('Azure inventory still rejects alternate overlapping roots and overlapping 
   for (const [shellBase, erpBase] of [[azureShell, azureShell + 'remotes/erp-looking/'], ['https://another.example/', 'https://another.example/remotes/erp/']]) {
     const { o, create } = await azureFixture(t, shellBase, erpBase);
     await assert.rejects(create, /Invalid inventory roots/);
-    await assert.rejects(() => platform.inspectPublicReleaseDraft(o), /Overlapping public bases/);
+    const inventory = structuredClone(o.inventory);
+    inventory.roots.forEach(root => { root.baseUrl = root.root === 'shell' ? shellBase : erpBase; });
+    sign(inventory);
+    await assert.rejects(() => generatePublicRelease({ ...o, inventory }), /Invalid inventory roots/);
   }
   const { o, roots } = await azureFixture(t);
   await assert.rejects(() => platform.inspectPublicReleaseDraft({ ...o, erpBaseUrl: azureErp.replace('sslip.io', 'SSLIP.IO') }), /Invalid Azure public base URLs/);

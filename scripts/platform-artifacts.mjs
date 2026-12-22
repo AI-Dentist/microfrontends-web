@@ -8,7 +8,7 @@ import { realpath, writeFile } from 'node:fs/promises';
 import { validateConfig } from '../apps/shell/src/runtime-config.mjs';
 import {
   validatePublicInventory, runtimeAdapter, reviewedLoaderContract, ownedOrtPublicAssetPaths,
-  usesAzurePublicLayout, azurePublicOwner, publicBasesOverlap, publicDirectoriesOverlap,
+  usesAzurePublicLayout, azurePublicOwner, publicDirectoriesOverlap,
 } from './erp-public-inventory.mjs';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
@@ -73,7 +73,6 @@ async function collectPublicGraph({ shellDir, erpDir, shellBaseUrl, erpBaseUrl, 
   if (shellBase.href === erpBase.href) throw Error('Public bases must be distinct');
   const azure = usesAzurePublicLayout(shellBase.href, erpBase.href);
   if (azure && !usesAzurePublicLayout(shellBaseUrl, erpBaseUrl)) throw Error('Invalid Azure public base URLs');
-  if (!azure && publicBasesOverlap(shellBase.href, erpBase.href)) throw Error('Overlapping public bases');
   if (azure && !draft && inventory === undefined) throw Error('Azure public release requires inventory');
   const publicBootConfig = validateConfig(config, shellBase.href);
   // The runtime validator permits queries for online use; a persisted public

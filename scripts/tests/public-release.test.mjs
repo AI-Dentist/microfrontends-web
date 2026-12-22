@@ -167,6 +167,22 @@ for (const [name, mutate] of [
   await assert.rejects(async () => run(options));
 });
 
+test('release and draft without inventory keep a shell mounted under the ERP origin root', async t => {
+  const options = await fixture(t);
+  options.shellBaseUrl = 'https://one.example/app/';
+  options.erpBaseUrl = 'https://one.example/';
+  options.config.remotes[0].entry = `${options.erpBaseUrl}remoteEntry.json`;
+  options.config.remotes[0].styles = `${options.erpBaseUrl}styles.css`;
+  const index = join(options.shellDir, 'index.html');
+  await writeFile(index, (await readFile(index, 'utf8')).replace('<base href="/">', '<base href="/app/">'));
+  const release = await generate(options);
+  for (const [base, directory] of [[options.shellBaseUrl, options.shellDir], [options.erpBaseUrl, options.erpDir]]) {
+    const asset = release.assets.find(a => a.url === `${base}styles.css`);
+    assert.equal(asset?.sha256, sha(await readFile(join(directory, 'styles.css'))));
+  }
+  assert.deepEqual((await platform.inspectPublicReleaseDraft(options)).issues, []);
+});
+
 test('CLI help documents explicit public release inputs without writing output', () => {
   const cli = spawnSync(process.execPath, ['scripts/platform-artifacts.mjs', '--help'], { encoding: 'utf8' });
   assert.equal(cli.status, 0);
