@@ -66,8 +66,8 @@ const reviewed = {
   '9344c98a92ffaf89892e4522dcadca2cf00d56f6f1c6191031f107fc64ad0bb0': {root:'shell',adapter:'configured-module-remotes-v1',expressions:['ec0649c24ca93a4e8c82784d28ecfd1fd58e765ed3e5295c2f85bb1b9b5b5bbf']},
   // Same executable bytes with and without the trailing ORT license banner.
   // Both disable SDK runtime caching before creating any model session.
-  'a787e632198a17cd6c822f4ef7ca88e293da378745edd7cd42573f3f8d59488a': {root:'erp',adapter:'owned-ort-wasm-paths-v1',expressions:['4bbdec37cc76f91eda7a44be508fc2222145d558a547e0ed7a6ac55ee671736c']},
-  'bf08073a06c4dea224f6514810fecf8de8a06172e0de16107e4851f0a517bbdd': {root:'erp',adapter:'owned-ort-wasm-paths-v1',expressions:['4bbdec37cc76f91eda7a44be508fc2222145d558a547e0ed7a6ac55ee671736c']},
+  'f0cf7d8e643812bf2111e3a05b959b90d90fc41f1f77785ede87837cdc6c7f4e': {root:'erp',adapter:'owned-ort-wasm-paths-v1',expressions:['4bbdec37cc76f91eda7a44be508fc2222145d558a547e0ed7a6ac55ee671736c']},
+  '42353cf20f569533bda916de01de7ff890a9471638cb1f874a26ef21be112f60': {root:'erp',adapter:'owned-ort-wasm-paths-v1',expressions:['4bbdec37cc76f91eda7a44be508fc2222145d558a547e0ed7a6ac55ee671736c']},
 };
 export function reviewedLoaderContract(site) {
   const entry=reviewed[site.moduleSha256];

@@ -28,7 +28,7 @@ describe('dedicated local AI worker contract', () => {
     Object.assign(embed, { dispose: vi.fn(async () => undefined) });
     mocks.cache.match.mockReset().mockImplementation(async (url: string) => new Response(JSON.stringify(fixture(url))));
     mocks.cache.put.mockReset().mockResolvedValue(undefined);
-    vi.stubGlobal('caches', { open: vi.fn(async () => mocks.cache) });
+    vi.stubGlobal('caches', { open: vi.fn(async () => ({ ...mocks.cache, keys: async () => [] })) });
     mocks.XLMRobertaTokenizer.mockReset().mockImplementation(function () { return { fixture: 'tokenizer' }; });
     mocks.AutoTokenizer.from_pretrained.mockReset().mockResolvedValue({ fixture: 'tokenizer' });
     mocks.AutoModelForSequenceClassification.from_pretrained.mockReset().mockResolvedValue({ dispose: vi.fn(async () => undefined) });
@@ -85,6 +85,47 @@ describe('dedicated local AI worker contract', () => {
     expect(mocks.XLMRobertaTokenizer).toHaveBeenCalledWith({ model: { type: 'Unigram' } }, { tokenizer_class: 'XLMRobertaTokenizer', model_max_length: 512 });
     expect(mocks.FeatureExtractionPipeline).toHaveBeenCalledWith(expect.objectContaining({ task: 'feature-extraction' }));
     expect(mocks.ZeroShotClassificationPipeline).toHaveBeenCalledWith(expect.objectContaining({ task: 'zero-shot-classification' }));
+  });
+
+  it.each([false, true])('reuses verified legacy main artifacts without downloading (remote %s)', async allowRemote => {
+    const legacy = EMBEDDINGS_ROOT.replace(LOCAL_EMBEDDINGS_REVISION, 'main');
+    const files = ['tokenizer.json', 'tokenizer_config.json', 'config.json', 'onnx/model_quantized.onnx'];
+    const hashes = [
+      'da0e79933b9ed51798a3ae27893d3c5fa4a201126cef75586296df9b4d2c62a0',
+      '9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3',
+      '7135149f7cffa1a573466c6e4d8423ed73b62fd2332c575bf738a0d033f70df7',
+      'afdb6f1a0e45b715d0bb9b11772f032c399babd23bfc31fed1c170afc848bdb1',
+    ];
+    const entries = new Map(files.map(file => [legacy + file, new Response(JSON.stringify(fixture(EMBEDDINGS_ROOT + file)))]));
+    const cache = {
+      keys: async () => [...entries.keys()].map(url => ({ url })),
+      match: async (url: string) => url.startsWith(CLASSIFIER_ROOT)
+        ? new Response(JSON.stringify(fixture(url))) : entries.get(url)?.clone(),
+      put: async (url: string, response: Response) => { entries.set(url, response); },
+    };
+    vi.stubGlobal('caches', { open: async () => cache });
+    const digest = vi.fn(async () => Uint8Array.from(hashes.shift()!.match(/../g)!, h => parseInt(h, 16)).buffer);
+    vi.stubGlobal('crypto', { subtle: { digest } });
+    await receive({ data: { ...init, allowRemote } } as MessageEvent);
+    expect(messages.at(-1)).toMatchObject({ status: 'ready' });
+    expect(digest).toHaveBeenCalledTimes(4);
+    for (const file of files) {
+      expect(await entries.get(EMBEDDINGS_ROOT + file)?.clone().text()).toBe(await entries.get(legacy + file)!.clone().text());
+    }
+    expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects legacy bytes not matching the pinned digest without offline fallback', async () => {
+    const url = EMBEDDINGS_ROOT.replace(LOCAL_EMBEDDINGS_REVISION, 'main') + 'tokenizer.json';
+    mocks.cache.match.mockImplementation(async key => key === url ? new Response('wrong revision') : undefined);
+    vi.stubGlobal('caches', { open: async () => ({ ...mocks.cache, keys: async () => [{ url }] }) });
+    const digest = vi.fn(async () => new Uint8Array(32).buffer);
+    vi.stubGlobal('crypto', { subtle: { digest } });
+    await receive({ data: { ...init, allowRemote: false } } as MessageEvent);
+    expect(digest).toHaveBeenCalledOnce();
+    expect(messages.at(-1)).toMatchObject({ status: 'unavailable' });
+    expect(mocks.cache.put).not.toHaveBeenCalled();
+    expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
   it('disposes the embedding model when its pipeline cannot be built', async () => {

@@ -73,6 +73,31 @@ async function loadPinned<M extends { dispose(): Promise<unknown> }, P>(
   }
 }
 
+// Only promote bytes identical to the pinned embedding revision. Never fetch
+// main, trust its URL alone, overwrite a pin, or migrate executable assets.
+async function migrateEmbeddingCache() {
+  const digests = {
+    'tokenizer.json': 'da0e79933b9ed51798a3ae27893d3c5fa4a201126cef75586296df9b4d2c62a0',
+    'tokenizer_config.json': '9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3',
+    'config.json': '7135149f7cffa1a573466c6e4d8423ed73b62fd2332c575bf738a0d033f70df7',
+    'onnx/model_quantized.onnx': 'afdb6f1a0e45b715d0bb9b11772f032c399babd23bfc31fed1c170afc848bdb1',
+  };
+  const root = `https://huggingface.co/${LOCAL_EMBEDDINGS_MODEL}/resolve/`;
+  const cache = await caches.open(env.cacheKey);
+  const urls = new Set((await cache.keys()).map(request => request.url));
+  for (const [file, expected] of Object.entries(digests)) {
+    const legacy = root + 'main/' + file;
+    const pinned = root + LOCAL_EMBEDDINGS_REVISION + '/' + file;
+    if (!urls.has(legacy) || urls.has(pinned)) continue;
+    const response = await cache.match(legacy);
+    if (response?.status !== 200) continue;
+    const bytes = await response.clone().arrayBuffer();
+    const hash = await crypto.subtle.digest('SHA-256', bytes);
+    const actual = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+    if (actual === expected) await cache.put(pinned, response);
+  }
+}
+
 function load(allowRemote: boolean) {
   if (sessions) return sessions;
   // SDK 4.3 requires one source enabled BEFORE checking cache. Offline local
@@ -89,6 +114,9 @@ function load(allowRemote: boolean) {
     }
   };
   sessions = (async () => {
+    // Migration is optional: on cache/quota errors the pinned loaders still
+    // enforce the normal offline miss or online download policy.
+    await migrateEmbeddingCache().catch(() => undefined);
     // Sequential creation bounds peak initialization memory; the promise single-flights both.
     const extractor = await loadPinned(AutoModel, LOCAL_EMBEDDINGS_MODEL, LOCAL_EMBEDDINGS_REVISION,
       () => loadTokenizer(BertTokenizer, 'BertTokenizer', LOCAL_EMBEDDINGS_MODEL, LOCAL_EMBEDDINGS_REVISION, allowRemote),

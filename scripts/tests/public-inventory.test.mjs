@@ -298,8 +298,8 @@ test('inventory rejects a declared symlink escaping its root', async t => {
 test('owned ORT accepts only the audited release-bound worker pair and import', () => {
   const expressionSha256 = '4bbdec37cc76f91eda7a44be508fc2222145d558a547e0ed7a6ac55ee671736c';
   for (const moduleSha256 of [
-    'a787e632198a17cd6c822f4ef7ca88e293da378745edd7cd42573f3f8d59488a',
-    'bf08073a06c4dea224f6514810fecf8de8a06172e0de16107e4851f0a517bbdd',
+    'f0cf7d8e643812bf2111e3a05b959b90d90fc41f1f77785ede87837cdc6c7f4e',
+    '42353cf20f569533bda916de01de7ff890a9471638cb1f874a26ef21be112f60',
   ]) {
     const site = { root: 'erp', moduleSha256, expressionSha256 };
     assert.equal(inventoryApi.reviewedLoaderContract(site), 'owned-ort-wasm-paths-v1');
