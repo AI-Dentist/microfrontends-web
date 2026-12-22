@@ -302,6 +302,28 @@ describe('BusinessSupervisorComponent', () => {
     expect(s.button('Actualizar lista')!.disabled).toBe(false);
   });
 
+  it('does not assert an empty list when the response arrives offline', async () => {
+    const pending = deferred();
+    const s = await setup({ handlers: { ListarMonitoreosNegocio: () => pending.response } });
+    s.online.set(false);
+    await s.settle();
+    pending.release({ listarMonitoreosNegocio: [] });
+    await s.settle();
+    expect(s.el.textContent).toContain('Sin conexión');
+    expect(s.el.textContent).not.toContain('Sin monitoreos.');
+  });
+
+  it('does not assert empty history after disconnecting', async () => {
+    const s = await setup({ handlers: { ListarEjecucionesMonitoreo: () => ({ listarEjecucionesMonitoreo: [] }) } });
+    s.button('Ver ejecuciones del monitoreo 1')!.click();
+    await s.settle();
+    expect(s.el.textContent).toContain('Sin ejecuciones registradas.');
+    s.online.set(false);
+    await s.settle();
+    expect(s.el.textContent).toContain('Sin conexión');
+    expect(s.el.textContent).not.toContain('Sin ejecuciones registradas.');
+  });
+
   it('monitor list: empty text only after a successful load with zero rows', async () => {
     const first = deferred();
     const s = await setup({

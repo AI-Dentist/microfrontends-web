@@ -110,6 +110,7 @@ type ReadState = 'unknown' | 'loading' | 'loaded';
             } @empty {
               <li class="text-sm text-slate-500">
                 @if (listState() === 'loading') { Cargando monitoreos… }
+                @else if (!online() && listState() === 'loaded') { Sin conexión: no se puede confirmar si hay monitoreos. }
                 @else if (listState() === 'loaded') { Sin monitoreos. }
                 @else if (!online()) { Sin conexión: todavía no se han cargado los monitoreos. }
                 @else { No se conoce la lista de monitoreos. Usa «Actualizar lista». }
@@ -142,6 +143,7 @@ type ReadState = 'unknown' | 'loading' | 'loaded';
             } @empty {
               <p class="text-sm text-slate-500">
                 @if (executionsState() === 'loading') { Cargando ejecuciones… }
+                @else if (!online()) { Sin conexión: no se puede confirmar si hay ejecuciones. }
                 @else if (executionsState() === 'loaded') { Sin ejecuciones registradas. }
                 @else { No se conocen las ejecuciones de este monitoreo. }
               </p>
