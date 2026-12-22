@@ -34,7 +34,16 @@ export class OfflineWorkspace {
     if (!record) { const repaired = { ...meta, scopeId: null, retired: false }; try { await writeDeviceMeta(this.#indexedDB, repaired); this.#meta = repaired; return repaired; } catch { return repaired; } }
     if (meta.retired) {
       if (!record.retired) {
-        try { await createIndexedStore(this.#indexedDB, meta.scopeId).retire(); } catch {}
+        // Another tab may have completed an authenticated relink. Never retire
+        // the current record based on a cached locator from an older session.
+        const current = await readDeviceMeta(this.#indexedDB);
+        if (current?.scopeId === meta.scopeId && !current.retired) {
+          this.#meta = current;
+          return current;
+        }
+        if (current?.scopeId === meta.scopeId && current.retired) {
+          try { await createIndexedStore(this.#indexedDB, meta.scopeId).retire(); } catch {}
+        }
       }
       return meta;
     }
@@ -48,12 +57,18 @@ export class OfflineWorkspace {
     const meta = await this.#reconcile(await this.#device());
     if (!meta?.scopeId) return Object.freeze({status: 'unconfigured', capabilities: Object.freeze([]), actorVerified: false});
     if (meta.retired && !this.#vault) return Object.freeze({status: 'retired', capabilities: Object.freeze([]), actorVerified: false});
-    if (this.#vault) return Object.freeze({...this.#vault.state(), ...(this.#identity() ? {actorVerified: true} : {actorVerified: false})});
+    const vault = this.#vault;
+    if (vault) {
+      await vault.verify();
+      const state = vault.state();
+      return Object.freeze({...state, actorVerified: Boolean(this.#identity()), ...(state.status === 'unlocked' ? {expiresAtMs: vault.expiresAtMs} : {})});
+    }
     return Object.freeze({status: 'locked', capabilities: Object.freeze([]), actorVerified: false, requiresPin: true, expiresAtMs: this.#vault?.expiresAtMs ?? null, reason: this.#vault?.lastLockReason ?? null});
   }
   subscribe(listener) { this.#listeners.add(listener); return () => this.#listeners.delete(listener); }
   /** Explicit online activation. Requires a live authenticated host session. */
   async activate(pin, {durationSeconds = 28800, workspaceId, deviceId} = {}) {
+    const generation = this.#lockGeneration;
     const online = this.#getOnlineContext();
     if (!online) throw coded('OFFLINE_ACTIVATION_REQUIRED');
     const existing = await this.#device();
@@ -70,6 +85,7 @@ export class OfflineWorkspace {
       }
       this.#meta = { workspaceId: device.workspaceId, deviceId: device.deviceId, scopeId: null, retired: false };
     }
+    this.#vault?.lock();
     const provisioned = await activateOnlineGrant({
       endpoint: this.#endpoint, getOnlineContext: this.#getOnlineContext, workspaceId: device.workspaceId,
       deviceId: device.deviceId, durationSeconds, nowMs: () => this.#clock.wall(), fetcher: this.#fetcher,
@@ -95,24 +111,26 @@ export class OfflineWorkspace {
       throw (err?.code?.startsWith?.('OFFLINE_') ? err : coded('OFFLINE_STORAGE_FAILED'));
     }
     this.#meta = {...device, scopeId, retired: false};
-    this.#vault = vault;
-    const state = await this.status(); this.#emit(state); return state;
+    return this.#finishAccess(vault, generation);
   }
   async unlock(pin) {
+    const generation = this.#lockGeneration;
+    this.#vault?.lock();
     const meta = await this.#device();
     if (!meta?.scopeId) throw coded('OFFLINE_UNCONFIGURED');
     if (meta.retired) throw coded('OFFLINE_RETIRED');
     const vault = new OfflineVault({store: createIndexedStore(this.#indexedDB, meta.scopeId), scopeId: meta.scopeId, clock: this.#clock, getIdentity: () => this.#identity()});
     await vault.unlock(pin);
-    this.#vault = vault;
-    const state = await this.status(); this.#emit(state); return state;
+    return this.#finishAccess(vault, generation);
   }
   /** Re-links a retained record after the original owner authenticates again online. */
   async reactivate(pin, { durationSeconds = 28800 } = {}) {
+    const generation = this.#lockGeneration;
     const online = this.#getOnlineContext();
     if (!online) throw coded('OFFLINE_ACTIVATION_REQUIRED');
     const device = await this.#reconcile(await this.#device());
     if (!device?.scopeId || !device.retired) throw coded('OFFLINE_UNCONFIGURED');
+    this.#vault?.lock();
     const provisioned = await activateOnlineGrant({
       endpoint: this.#endpoint, getOnlineContext: this.#getOnlineContext, workspaceId: device.workspaceId,
       deviceId: device.deviceId, durationSeconds, nowMs: () => this.#clock.wall(), fetcher: this.#fetcher,
@@ -123,16 +141,17 @@ export class OfflineWorkspace {
     await vault.relink(provisioned, pin);
     await writeDeviceMeta(this.#indexedDB, { workspaceId: device.workspaceId, deviceId: device.deviceId, scopeId, retired: false });
     this.#meta = { ...device, retired: false };
-    this.#vault = vault;
-    const state = await this.status(); this.#emit(state); return state;
+    return this.#finishAccess(vault, generation);
   }
   /** Renews an expired workspace with the same scope; requires a live online session. */
   async renew(pin, { durationSeconds = 28800 } = {}) {
+    const generation = this.#lockGeneration;
     const online = this.#getOnlineContext();
     if (!online) throw coded('OFFLINE_ACTIVATION_REQUIRED');
     const device = await this.#reconcile(await this.#device());
     if (!device?.scopeId) throw coded('OFFLINE_UNCONFIGURED');
     if (device.retired) throw coded('OFFLINE_RETIRED');
+    this.#vault?.lock();
     const provisioned = await activateOnlineGrant({
       endpoint: this.#endpoint, getOnlineContext: this.#getOnlineContext, workspaceId: device.workspaceId,
       deviceId: device.deviceId, durationSeconds, nowMs: () => this.#clock.wall(), fetcher: this.#fetcher,
@@ -140,19 +159,37 @@ export class OfflineWorkspace {
     if (await workspaceScopeId(provisioned.binding) !== device.scopeId) throw coded('OFFLINE_GRANT_INVALID');
     const vault = new OfflineVault({ store: createIndexedStore(this.#indexedDB, device.scopeId), scopeId: device.scopeId, clock: this.#clock, getIdentity: () => this.#identity() });
     await vault.renew(provisioned, pin);
-    this.#vault = vault;
-    const state = await this.status(); this.#emit(state); return state;
+    return this.#finishAccess(vault, generation);
   }
   /** Explicit destructive action: destroys the encrypted record. */
   async purge() {
+    this.#lockGeneration++;
+    this.#vault?.lock();
     const meta = await this.#device();
     if (meta?.scopeId) await new OfflineVault({ store: createIndexedStore(this.#indexedDB, meta.scopeId), scopeId: meta.scopeId, clock: this.#clock, getIdentity: () => this.#identity() }).purge();
     await writeDeviceMeta(this.#indexedDB, { workspaceId: meta?.workspaceId ?? null, deviceId: meta?.deviceId ?? null, scopeId: null, retired: false });
     this.#meta = null; this.#vault = null;
     const state = await this.status(); this.#emit(state); return state;
   }
-  lock() { const state = this.#vault?.lock() ?? {status: 'locked', capabilities: []}; this.#emit(state); return state; }
+  #cacheVault() { if (!this.#vault) throw coded('OFFLINE_LOCKED'); return this.#vault; }
+  async putCachedRecord(category,id,value,guard) { return this.#cacheVault().putCachedRecord(category,id,value,guard); }
+  async getCachedRecord(category,id) { return this.#cacheVault().getCachedRecord(category,id); }
+  async getCachedRecordWithMetadata(category,id) { return this.#cacheVault().getCachedRecordWithMetadata(category,id); }
+  async listCachedRecords(category) { return this.#cacheVault().listCachedRecords(category); }
+  #lockGeneration = 0;
+  async #finishAccess(vault, generation) {
+    // A lock can arrive during PIN verification or the final IndexedDB read.
+    if (generation !== this.#lockGeneration) return vault.lock();
+    this.#vault = vault;
+    const state = await this.status();
+    if (generation !== this.#lockGeneration) return vault.lock();
+    this.#emit(state);
+    return state;
+  }
+  lock() { this.#lockGeneration++; const state = this.#vault?.lock() ?? {status: 'locked', capabilities: []}; this.#emit(state); return state; }
   async retire() {
+    this.#lockGeneration++;
+    this.#vault?.lock();
     const persisted = await this.#device();
     const scope = persisted?.scopeId;
     // Retire by the persisted scope even without a loaded vault instance.

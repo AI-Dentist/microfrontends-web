@@ -66,6 +66,32 @@ export function createIndexedStore(indexedDB, scopeId) {
         });
       } finally { db.close(); }
     },
+    async readBusiness() {
+      const record = await envelope();
+      return record ? {keyId: record.keyId, authorityId: record.context?.authorityId, retired: record.retired, business: record.business ?? null} : null;
+    },
+    // Compare and write in the same readwrite transaction. The vault/context
+    // revision is intentionally untouched, so old records remain compatible.
+    async compareBusiness(keyId, revision, business, permitted) {
+      const db = await open(indexedDB);
+      try {
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(['vaults'], 'readwrite');
+          const store = tx.objectStore('vaults');
+          let written = false;
+          tx.oncomplete = () => resolve(written);
+          tx.onerror = () => reject(tx.error ?? Error('indexeddb-error'));
+          tx.onabort = () => reject(tx.error ?? Error('indexeddb-abort'));
+          const request = store.get(scopeId);
+          request.onsuccess = () => {
+            const record = request.result;
+            if (!record || record.retired || record.keyId !== keyId || (record.business?.revision ?? 0) !== revision || !permitted(record)) return;
+            store.put({...record, business: structuredClone(business)});
+            written = true;
+          };
+        });
+      } finally { db.close(); }
+    },
     async replaceContext(keyId, revision, context, clock) {
       const db = await open(indexedDB);
       try {

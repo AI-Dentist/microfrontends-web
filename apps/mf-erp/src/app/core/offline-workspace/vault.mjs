@@ -1,3 +1,4 @@
+import {validCache} from './cache-projection.mjs';
 // Local encrypted workspace only. No JWT/bearer is accepted as vault authority.
 import {verifyPinnedGrant} from './grant.mjs';
 const KDF={name:'PBKDF2',hash:'SHA-256',iterations:600000};
@@ -17,7 +18,7 @@ export async function workspaceScopeId(binding){
   return hex(new Uint8Array(await digest(json({issuer:binding.identityIssuer,subject:binding.identitySubject,user:binding.erpUserId,workspace:binding.workspaceId,device:binding.deviceId}))));
 }
 export class OfflineVault{
-  #store;#scopeId;#clock;#identity;#credential;#authority;#expected;#ownerEpoch;#expiresAt;#dek=null;#keyId;#revision=0;#lastWall=null;#lastMono=null;#maxWall=null;#lastLockReason=null;#used;
+  #store;#scopeId;#clock;#identity;#credential;#authority;#expected;#ownerEpoch;#expiresAt;#dek=null;#keyId;#authorityId;#revision=0;#lastWall=null;#lastMono=null;#maxWall=null;#lastLockReason=null;#used;#generation=0;
   constructor({store,scopeId,clock,getIdentity}={}){
     this.#store=store;this.#scopeId=scopeId;this.#clock=clock;this.#identity=getIdentity;
     if(!store||!/^[0-9a-f]{64}$/u.test(scopeId)||typeof getIdentity!=='function'||!Number.isFinite(clock?.wall())||!Number.isFinite(clock?.mono()))failure('OFFLINE_STORAGE_FAILED');
@@ -53,7 +54,7 @@ export class OfflineVault{
     if(current===null)return;
     if(current.issuer!==this.#expected.identityIssuer||current.subject!==this.#expected.identitySubject||current.epoch!==this.#ownerEpoch)failure('OFFLINE_LOCKED');
   }
-  #clear(){clean(this.#dek);this.#dek=null;}
+  #clear(){this.#generation++;clean(this.#dek);this.#dek=null;}
   #lockState(){this.#clear();return Object.freeze({status:'locked',capabilities:Object.freeze([])});}
   state(){
     try{if(!this.#dek)return this.#lockState();this.#time();this.#same();this.#lastLockReason=null;return Object.freeze({status:'unlocked',capabilities:Object.freeze([...this.#expected.capabilities])});}
@@ -83,11 +84,12 @@ export class OfflineVault{
     // The outer record's mutable metadata is only a hint. The same values are sealed
     // inside the AEAD, so rewriting the outer copy cannot move the wall floor, change
     // the key binding, roll the revision back or clear retirement.
-    const meta={keyId:this.#activeKeyId,revision,retired:false,clock:{maxWall:bounds.maxWall,lastWall:bounds.lastWall}};
+    const meta={keyId:this.#activeKeyId,authorityId:this.#authorityId,revision,retired:false,clock:{maxWall:bounds.maxWall,lastWall:bounds.lastWall}};
     const context={credential:this.#credential,authority:this.#authority,expected:this.#expected,ownerEpoch:this.#ownerEpoch,expiresAtMs:this.#expiresAt,meta};
     const sealed=await this.#seal(pin,this.#dek,this.#activeIterations,salt,iv,this.#activeVersion,this.#activeKeyId,revision,bounds);
     const contextEnvelope=await this.#seal(pin,json(context),this.#activeIterations,salt,contextIv,this.#activeVersion,this.#activeKeyId,revision,bounds);
-    sealed.context={iv:base64(contextIv),cipher:contextEnvelope.wrap.cipher};return sealed;
+    // Changes only with a new signed grant, so other documents can detect a replaced authority.
+    sealed.context={iv:base64(contextIv),cipher:contextEnvelope.wrap.cipher,authorityId:this.#authorityId};return sealed;
   }
   /** Seals the next revision and refuses a port that reports any other revision. */
   async #commit(pin,write){
@@ -108,7 +110,7 @@ export class OfflineVault{
       if(current&&(current.issuer!==verified.grant.identityIssuer||current.subject!==verified.grant.identitySubject||current.epoch!==activation.ownerEpoch))failure('OFFLINE_GRANT_INVALID');
       if(await this.#store.load())failure('OFFLINE_GRANT_INVALID');
       const value=crypto.getRandomValues(new Uint8Array(32));this.#dek=value;this.#salt=crypto.getRandomValues(new Uint8Array(16));
-      this.#credential=activation.credential;this.#authority=activation.authority;this.#expected=activation.binding;this.#ownerEpoch=activation.ownerEpoch;this.#expiresAt=verified.expiresAtMs;this.#keyId=hex(crypto.getRandomValues(new Uint8Array(16)));this.#revision=0;this.#time();
+      this.#credential=activation.credential;this.#authority=activation.authority;this.#expected=activation.binding;this.#ownerEpoch=activation.ownerEpoch;this.#expiresAt=verified.expiresAtMs;this.#keyId=hex(crypto.getRandomValues(new Uint8Array(16)));this.#authorityId=crypto.randomUUID();this.#revision=0;this.#time();
       this.#activePin=pin;this.#activeKeyId=this.#keyId;this.#activeVersion=1;this.#activeIterations=KDF.iterations;try{await this.#store.create(await this.#sealContext(pin,this.#revision));}catch(error){if(error instanceof OfflineVaultError)throw error;failure('OFFLINE_STORAGE_FAILED');}this.#activePin='';this.#lastWall=this.#wall();this.#lastMono=this.#mono();
       return this.state();
     }catch(error){this.#activePin='';this.#clear();if(error instanceof OfflineVaultError)throw error;if(error?.code?.startsWith('OFFLINE_'))throw error;failure('OFFLINE_STORAGE_FAILED',error);}
@@ -173,7 +175,7 @@ export class OfflineVault{
       return meta;
     }
     if(!meta||typeof meta!=='object'||meta.retired!==false||typeof meta.keyId!=='string'||!Number.isSafeInteger(meta.revision))failure('OFFLINE_VAULT_INTEGRITY');
-    if(envelope.keyId!==meta.keyId||!Number.isSafeInteger(envelope.revision))failure('OFFLINE_VAULT_INTEGRITY');
+    if(envelope.keyId!==meta.keyId||envelope.context.authorityId!==meta.authorityId||!Number.isSafeInteger(envelope.revision))failure('OFFLINE_VAULT_INTEGRITY');
     if(!Number.isFinite(meta.clock?.maxWall)||!Number.isFinite(meta.clock?.lastWall))failure('OFFLINE_VAULT_INTEGRITY');
     if(envelope.clock?.maxWall!==meta.clock.maxWall||envelope.clock?.lastWall!==meta.clock.lastWall)failure('OFFLINE_VAULT_INTEGRITY');
     // Retirement writes only the outer flag and moves the record exactly one revision
@@ -185,7 +187,7 @@ export class OfflineVault{
   }
   #restore(envelope,context,meta){
     this.#credential=context.credential;this.#authority=context.authority;this.#expected=context.expected;this.#ownerEpoch=context.ownerEpoch;this.#expiresAt=context.expiresAtMs;
-    this.#salt=bytes(envelope.salt);this.#keyId=meta.keyId;this.#revision=envelope.revision;this.#lastWall=meta.clock.lastWall;this.#maxWall=meta.clock.maxWall;
+    this.#salt=bytes(envelope.salt);this.#keyId=meta.keyId;this.#authorityId=meta.authorityId;this.#revision=envelope.revision;this.#lastWall=meta.clock.lastWall;this.#maxWall=meta.clock.maxWall;
   }
   get lastLockReason(){return this.#lastLockReason;}
   get expiresAtMs(){return this.#expiresAt;}
@@ -207,7 +209,7 @@ export class OfflineVault{
       const {dek,context}=await this.#open(envelope,pin);
       const meta=this.#adopt(envelope,context);
       this.#dek=dek;this.#restore(envelope,context,meta);
-      this.#credential=activation.credential;this.#authority=activation.authority;this.#expected=activation.binding;this.#ownerEpoch=activation.ownerEpoch;this.#expiresAt=verified.expiresAtMs;
+      this.#credential=activation.credential;this.#authority=activation.authority;this.#expected=activation.binding;this.#ownerEpoch=activation.ownerEpoch;this.#expiresAt=verified.expiresAtMs;this.#authorityId=crypto.randomUUID();
       if(this.#wall()<meta.clock.maxWall)failure('OFFLINE_CLOCK_ROLLBACK');
       this.#activeKeyId=this.#keyId;this.#activeVersion=1;this.#activeIterations=KDF.iterations;this.#time();
       this.#activePin=pin;await this.#commit(pin,sealed=>this.#store.relink(envelope.keyId,envelope.revision,sealed.context,sealed.clock));this.#activePin='';
@@ -231,12 +233,114 @@ export class OfflineVault{
       const {dek,context}=await this.#open(envelope,pin);
       const meta=this.#adopt(envelope,context);
       this.#dek=dek;this.#restore(envelope,context,meta);
-      this.#credential=activation.credential;this.#authority=activation.authority;this.#expected=activation.binding;this.#ownerEpoch=activation.ownerEpoch;this.#expiresAt=verified.expiresAtMs;
+      this.#credential=activation.credential;this.#authority=activation.authority;this.#expected=activation.binding;this.#ownerEpoch=activation.ownerEpoch;this.#expiresAt=verified.expiresAtMs;this.#authorityId=crypto.randomUUID();
       this.#lastWall=Math.max(meta.clock.lastWall??0,this.#wall());this.#maxWall=meta.clock.maxWall;this.#lastMono=this.#mono();
       this.#activeKeyId=this.#keyId;this.#activeVersion=1;this.#activeIterations=envelope.kdf.iterations;this.#activePin=pin;
       await this.#commit(pin,sealed=>this.#store.replaceContext(this.#keyId,this.#revision,sealed.context,sealed.clock));
       this.#activePin='';try{await this.#store.clearPenalty?.();}catch{/* best effort */}return this.#verifiedState();
     }catch(error){this.#activePin='';this.#clear();if(error instanceof OfflineVaultError)throw error;if(error?.code?.startsWith?.('OFFLINE_'))throw error;failure('OFFLINE_STORAGE_FAILED',error);}
+  }
+  #businessCheck(generation){
+    if(generation!==this.#generation)failure('OFFLINE_LOCKED');
+    try{this.#verifiedState();}catch(error){this.#clear();throw error;}
+  }
+  /** Another document may have retired, purged or re-granted the record. */
+  async #persisted(generation){
+    this.#businessCheck(generation);
+    let record;try{record=await this.#store.readBusiness();}catch(error){failure('OFFLINE_STORAGE_FAILED',error);}
+    this.#businessCheck(generation);
+    if(!record||record.retired||record.keyId!==this.#keyId||record.authorityId!==this.#authorityId){this.#clear();failure('OFFLINE_LOCKED');}
+    return record;
+  }
+  /** Locks this document when the persisted authority no longer matches. */
+  async verify(){
+    if(!this.#dek)return;
+    const generation=this.#generation;
+    try{await this.#persisted(generation);}catch(error){
+      this.#lastLockReason=error?.code??'OFFLINE_LOCKED';
+      if(generation===this.#generation)this.#clear();
+    }
+  }
+  async #businessRead(generation){
+    const record=await this.#persisted(generation);
+    if(!record.business)return {revision:0,data:{cache:{}}};
+    const {revision,iv,cipher}=record.business;
+    if(!Number.isSafeInteger(revision)||revision<1)failure('OFFLINE_VAULT_INTEGRITY');
+    try{
+      const key=await crypto.subtle.importKey('raw',this.#dek,'AES-GCM',false,['decrypt']);
+      this.#businessCheck(generation);
+      const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(iv),additionalData:json({schema:'erp-offline-business-v1',scope:this.#scopeId,keyId:this.#keyId,revision})},key,bytes(cipher));
+      await this.#persisted(generation);
+      const data=JSON.parse(decode.decode(plain));
+      if(!data||!data.cache)failure('OFFLINE_VAULT_INTEGRITY');
+      return {revision,data};
+    }catch(error){if(error instanceof OfflineVaultError)throw error;failure('OFFLINE_VAULT_INTEGRITY',error);}
+  }
+  async #businessUpdate(change,guard){
+    const generation=this.#generation;
+    const check=()=>{this.#businessCheck(generation);guard?.();};
+    for(let attempt=0;attempt<32;attempt++){
+      check();
+      const {revision,data}=await this.#businessRead(generation);
+      check();
+      const result=change(data);
+      const next=revision+1,iv=crypto.getRandomValues(new Uint8Array(12));
+      const key=await crypto.subtle.importKey('raw',this.#dek,'AES-GCM',false,['encrypt']);
+      check();
+      const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:json({schema:'erp-offline-business-v1',scope:this.#scopeId,keyId:this.#keyId,revision:next})},key,json(data));
+      check();
+      let written,denied;try{
+        written=await this.#store.compareBusiness(this.#keyId,revision,{revision:next,iv:base64(iv),cipher:base64(new Uint8Array(cipher))},current=>{
+          try{check();return current.context?.authorityId===this.#authorityId;}catch(error){denied=error;return false;}
+        });
+      }catch(error){failure('OFFLINE_STORAGE_FAILED',error);}
+      if(written){
+        // The transaction can commit just before a lock is observed.
+        try{this.#businessCheck(generation);}catch{const uncertain=new OfflineVaultError('OFFLINE_COMMIT_UNCERTAIN');uncertain.operationId=result?.id;throw uncertain;}
+        return result;
+      }
+      if(denied)throw denied;
+      check();
+    }
+    failure('OFFLINE_STORAGE_CONFLICT');
+  }
+  #cacheAllowed(category){
+    const capabilities={PATIENTS:['PATIENTS'],PATIENT_REFERENCES:['MANUAL_ORDERS'],CASH:['CASH'],SERVICES:['MANUAL_ORDERS'],INSTALLMENTS:['CASH'],MANUAL_ORDERS:['MANUAL_ORDERS','CASH'],EXPENSES:['EXPENSES']};
+    return Object.hasOwn(capabilities,category) && capabilities[category].some(capability=>this.#expected.capabilities.includes(capability));
+  }
+  /** `guard` throws to deny the write; it runs after each await and inside the transaction. */
+  async putCachedRecord(category,id,value,guard){
+    this.#businessCheck(this.#generation);
+    if(!this.#cacheAllowed(category)||!validCache(category,id,value))failure('OFFLINE_INVALID_INPUT');
+    const copy=JSON.parse(JSON.stringify(value));
+    const cachedAtMs=this.#wall();
+    return this.#businessUpdate(data=>{
+      const key=JSON.stringify([category,id]);
+      data.cache[key]=copy;
+      (data.cacheTimes??={})[key]=cachedAtMs;
+    },guard);
+  }
+  async getCachedRecord(category,id){
+    return (await this.getCachedRecordWithMetadata(category,id))?.value??null;
+  }
+  async getCachedRecordWithMetadata(category,id){
+    const generation=this.#generation;
+    this.#businessCheck(generation);
+    if(!this.#cacheAllowed(category)||typeof id!=='string'||!id)failure('OFFLINE_INVALID_INPUT');
+    const {data}=await this.#businessRead(generation);
+    const key=JSON.stringify([category,id]),value=data.cache[key];
+    return value===undefined?null:{value,cachedAtMs:data.cacheTimes?.[key]??null};
+  }
+  async listCachedRecords(category){
+    const generation=this.#generation;
+    this.#businessCheck(generation);
+    if(!this.#cacheAllowed(category))failure('OFFLINE_INVALID_INPUT');
+    const {data}=await this.#businessRead(generation);
+    return Object.entries(data.cache).flatMap(([key,value])=>{
+      let pair;try{pair=JSON.parse(key);}catch{return [];}
+      return Array.isArray(pair)&&pair.length===2&&pair[0]===category&&typeof pair[1]==='string'
+        ? [{id:pair[1],value,cachedAtMs:data.cacheTimes?.[key]??null}] : [];
+    });
   }
   async purge(){this.#clear();try{await this.#store.destroy();}catch{failure('OFFLINE_STORAGE_FAILED');}return this.#lockState();}
   lock(){return this.#lockState();}

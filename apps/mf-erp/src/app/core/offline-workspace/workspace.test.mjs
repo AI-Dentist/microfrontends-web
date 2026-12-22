@@ -125,6 +125,18 @@ test('a failed activation leaves no locator and no locked shell', async () => {
   assert.equal((await h.workspace.status()).status, 'unconfigured');
 });
 
+test('an old tab checking status cannot retire a newly relinked record', async () => {
+  const h = host();
+  await h.workspace.activate(pin, { workspaceId: claims.workspaceId, deviceId: claims.deviceId });
+  await h.workspace.retire();
+  const oldTab = new OfflineWorkspace({ indexedDB: h.idb, clock: { wall: () => h.clock.value, mono: () => 0 }, getOnlineContext: () => null, endpoint: 'https://shell.example/api/erp/graphql' });
+  assert.equal((await oldTab.status()).status, 'retired');
+  assert.equal((await h.workspace.reactivate(pin)).status, 'unlocked');
+  await oldTab.status();
+  assert.equal((await h.workspace.status()).status, 'unlocked');
+  assert.equal((await oldTab.status()).status, 'locked');
+});
+
 test('a fresh document sees a retired workspace and the owner can recover it', async () => {
   const h = host();
   await h.workspace.activate(pin, { workspaceId: claims.workspaceId, deviceId: claims.deviceId });
@@ -265,3 +277,25 @@ test('grant-fetch failure during activation preserves existing locator', async (
   const currentLocator = h.idb.stores.get('meta').get('device');
   assert.equal(currentLocator.scopeId, initialLocator.scopeId, 'existing locator scopeId preserved on grant fetch failure');
 });
+
+for (const action of ['activate', 'unlock', 'reactivate', 'renew']) {
+  test('lock wins during pending ' + action, async () => {
+    const h = host();
+    const ids = { workspaceId: claims.workspaceId, deviceId: claims.deviceId };
+    if (action !== 'activate') {
+      await h.workspace.activate(pin, ids);
+      h.workspace.lock();
+      h.clock.value += 5000;
+      if (action === 'reactivate') await h.workspace.retire();
+      if (action === 'renew') h.clock.value = base + 28800000 + 60000;
+    }
+    const events = [];
+    h.workspace.subscribe(state => events.push(state.status));
+    const pending = h.workspace[action](pin, ids);
+    h.workspace.lock();
+    const result = await pending;
+    assert.equal(result.status, 'locked');
+    assert.deepEqual(events, ['locked']);
+    assert.equal((await h.workspace.status()).status, 'locked');
+  });
+}
