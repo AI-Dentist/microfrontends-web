@@ -44,6 +44,30 @@ export function ownedOrtPublicAssetPaths() {
     'ort-wasm-simd-threaded.asyncify.wasm'];
 }
 
+// The Azure edge routes this exact ERP subtree to a different image. Other
+// overlapping public bases are still ambiguous and are not admitted.
+export const azurePublicLayout = Object.freeze({
+  shellBaseUrl: 'https://20-83-242-208.sslip.io/',
+  erpBaseUrl: 'https://20-83-242-208.sslip.io/remotes/erp/',
+});
+export function usesAzurePublicLayout(shell, erp) {
+  return shell === azurePublicLayout.shellBaseUrl && erp === azurePublicLayout.erpBaseUrl;
+}
+export function azurePublicOwner(href) {
+  if (!href.startsWith(azurePublicLayout.shellBaseUrl) || /[\\%?#\s]/u.test(href)) return null;
+  const url = new URL(href);
+  if (url.href !== href) return null;
+  if (href.startsWith(azurePublicLayout.erpBaseUrl)) return 'erp';
+  if (url.pathname === '/remotes' || url.pathname.startsWith('/remotes/')) return null;
+  return 'shell';
+}
+export function publicDirectoriesOverlap([a, b]) {
+  return a === b || a.startsWith(b + sep) || b.startsWith(a + sep);
+}
+export function publicBasesOverlap(a, b) {
+  return a.startsWith(b) || b.startsWith(a);
+}
+
 export const publicAttestation = 'publisher-public-complete-v1';
 export const runtimeAdapter = 'native-federation-load-module-v1';
 export const runtimeContracts = [runtimeAdapter, 'es-module-shims-fetch-v1', 'configured-module-remotes-v1', 'owned-ort-wasm-paths-v1'];
@@ -153,7 +177,9 @@ export async function validatePublicInventory(inventory, contexts) {
     if (typeof context.baseUrl !== 'string' || /[\\\\%?#\s]/u.test(context.baseUrl) || url.href !== context.baseUrl || !url.pathname.endsWith('/') || url.username || url.password || !(url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))) throw Error('Invalid inventory roots');
   }
   const directories = await Promise.all(contexts.map(c => realpath(resolve(c.directory))));
-  if (contexts[0].baseUrl.startsWith(contexts[1].baseUrl) || contexts[1].baseUrl.startsWith(contexts[0].baseUrl) || directories[0] === directories[1] || directories[0].startsWith(directories[1] + sep) || directories[1].startsWith(directories[0] + sep)) throw Error('Invalid inventory roots');
+  const azure = usesAzurePublicLayout(contexts.find(c => c.root === 'shell').baseUrl, contexts.find(c => c.root === 'erp').baseUrl);
+  const [a, b] = contexts.map(c => c.baseUrl);
+  if (publicDirectoriesOverlap(directories) || (!azure && publicBasesOverlap(a, b))) throw Error('Invalid inventory roots');
   const declared = new Map(), verifiedBytes = new Map(), seenRoots = new Set(), sites = new Map(), browserSdk = new Set();
   for (const entry of inventory.roots) {
     keys(entry, ['root', 'baseUrl', 'files']);
@@ -163,6 +189,7 @@ export async function validatePublicInventory(inventory, contexts) {
     for (const file of entry.files) {
       keys(file, ['path', 'sha256', 'mime']);
       const type = pathType(file.path), url = entry.baseUrl + file.path;
+      if (azure && azurePublicOwner(url) !== entry.root) throw Error('Invalid Azure asset owner');
       if (declared.has(url) || !digest(file.sha256) || file.mime !== type) throw Error('Invalid inventory file');
       const bytes = await readAsset(context.directory, file.path);
       if (hash(bytes) !== file.sha256) throw Error('Inventory asset digest mismatch');
@@ -180,9 +207,10 @@ export async function validatePublicInventory(inventory, contexts) {
   }
   for (const site of inventory.loaderSites) {
     keys(site, ['root', 'path', 'moduleSha256', 'expressionSha256', 'adapter']);
-    const context = contexts.find(c => c.root === site.root), file = context && declared.get(context.baseUrl + site.path);
-    if (!file || file.mime !== 'text/javascript' || file.sha256 !== site.moduleSha256 || !digest(site.expressionSha256) || !runtimeContracts.includes(site.adapter)) throw Error('Invalid inventory loader site');
-    const key = `${context.baseUrl + site.path}\n${site.expressionSha256}`;
+    const context = contexts.find(c => c.root === site.root), url = context && context.baseUrl + site.path;
+    const file = declared.get(url);
+    if (!file || (azure && azurePublicOwner(url) !== site.root) || file.mime !== 'text/javascript' || file.sha256 !== site.moduleSha256 || !digest(site.expressionSha256) || !runtimeContracts.includes(site.adapter)) throw Error('Invalid inventory loader site');
+    const key = `${url}\n${site.expressionSha256}`;
     if (sites.has(key)) throw Error('Duplicate inventory loader site');
     sites.set(key, site);
   }

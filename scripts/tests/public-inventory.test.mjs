@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { validatePublicRelease } from '../../apps/shell/src/erp-public-release.mjs';
 import { spawnSync } from 'node:child_process';
 import { generatePublicRelease } from '../platform-artifacts.mjs';
 import * as platform from '../platform-artifacts.mjs';
@@ -41,7 +42,7 @@ const mime = name => name.endsWith('.json') ? 'application/json' : name.endsWith
 const canonical = inventory => JSON.stringify({ schemaVersion: inventory.schemaVersion, attestation: inventory.attestation, roots: inventory.roots, loaderSites: inventory.loaderSites });
 function sign(inventory) { inventory.buildId = hash(canonical(inventory)); }
 async function fixture(t) {
-  const base = await mkdtemp(fileURLToPath(new URL('./.public-inventory-', import.meta.url)));
+  const base = await mkdtemp(join(tmpdir(), 'public-inventory-'));
   t.after(() => rm(base, { recursive: true, force: true }));
   const shellDir = join(base, 'shell'), erpDir = join(base, 'erp');
   await Promise.all([mkdir(shellDir), mkdir(erpDir)]);
@@ -85,6 +86,85 @@ test('attested finite native graph includes declared assets and has deterministi
   const changed = structuredClone(o);
   changed.config.remotes[0].label = 'ERP changed';
   assert.notEqual((await generatePublicRelease(changed)).version, result.version);
+});
+
+const azureShell = 'https://20-83-242-208.sslip.io/';
+const azureErp = azureShell + 'remotes/erp/';
+async function azureFixture(t, shellBase = azureShell, erpBase = azureErp) {
+  const o = await fixture(t);
+  o.shellBaseUrl = shellBase;
+  o.erpBaseUrl = erpBase;
+  o.config.remotes[0].entry = erpBase + 'remoteEntry.json';
+  o.config.remotes[0].styles = erpBase + 'styles.css';
+  const roots = o.inventory.roots.map(({ root, files }) => ({ root, baseUrl: root === 'shell' ? shellBase : erpBase,
+    directory: root === 'shell' ? o.shellDir : o.erpDir, files: files.map(f => f.path) }));
+  return { o, roots, create: () => createPublicInventory({ roots, loaderSites: o.inventory.loaderSites, attestation: inventoryApi.publicAttestation }) };
+}
+
+test('Azure inventory, draft, release and consumer bind exact same-origin ownership', async t => {
+  const { o, roots, create } = await azureFixture(t);
+  roots.reverse(); // ownership is independent of inventory order
+  const draft = await platform.inspectPublicReleaseDraft(o);
+  assert.deepEqual(draft.issues, []);
+  assert.deepEqual(draft.computedSites.map(s => s.url), [azureShell + 'runtime.js']);
+  const inventory = await create();
+  const release = await generatePublicRelease({ ...o, inventory });
+  for (const root of inventory.roots) for (const file of root.files) {
+    assert.deepEqual(release.assets.find(a => a.url === root.baseUrl + file.path)?.sha256, file.sha256);
+  }
+  assert.deepEqual(await validatePublicRelease(release, release.publicBootConfig, azureShell + 'offline/erp'), release);
+  const wrong = structuredClone(release);
+  wrong.publicBootConfig.remotes[0].entry = azureShell + 'remoteEntry.json';
+  await assert.rejects(() => validatePublicRelease(wrong, release.publicBootConfig, azureShell), /Public configuration mismatch/);
+  await assert.rejects(() => generatePublicRelease({ ...o, inventory: undefined }), /Azure public release requires inventory/);
+});
+
+test('Azure inventory rejects shell declarations for ERP or reserved sibling URLs without changing files', async t => {
+  const { o, roots, create } = await azureFixture(t);
+  for (const prefix of ['remotes/erp', 'remotes/erp-looking', 'remotes/clinical']) {
+    await mkdir(join(o.shellDir, prefix), { recursive: true });
+    const path = `${prefix}/shadow.js`;
+    await writeFile(join(o.shellDir, path), 'export {};');
+    roots[0].files.push(path);
+    const before = await snapshot(o.base);
+    await assert.rejects(create, /Invalid Azure asset owner/);
+    assert.deepEqual(await snapshot(o.base), before);
+    roots[0].files.pop();
+  }
+});
+
+test('Azure inventory cannot claim an ERP loader site under the shell root', async t => {
+  const { o, roots } = await azureFixture(t);
+  const contents = files.shell['runtime.js'];
+  await writeFile(join(o.erpDir, 'foreign-runtime.js'), contents);
+  roots[1].files.push('foreign-runtime.js');
+  const loaderSites = [{ ...o.inventory.loaderSites[0], path: 'remotes/erp/foreign-runtime.js' }];
+  const before = await snapshot(o.base);
+  await assert.rejects(() => createPublicInventory({ roots, loaderSites, attestation: inventoryApi.publicAttestation }), /Invalid inventory loader site/);
+  assert.deepEqual(await snapshot(o.base), before);
+});
+
+test('Azure graph refuses cross-owner dependencies even if the destination is a declared asset', async t => {
+  const { o, create } = await azureFixture(t);
+  await writeFile(join(o.erpDir, 'routes.js'), 'import "/main.js";');
+  const before = await snapshot(o.base);
+  await assert.rejects(() => platform.inspectPublicReleaseDraft(o), /Cross-root Azure public reference/);
+  const inventory = await create();
+  await assert.rejects(() => generatePublicRelease({ ...o, inventory }), /Cross-root Azure public reference/);
+  assert.deepEqual(await snapshot(o.base), before);
+});
+
+test('Azure inventory still rejects alternate overlapping roots and overlapping on-disk directories', async t => {
+  for (const [shellBase, erpBase] of [[azureShell, azureShell + 'remotes/erp-looking/'], ['https://another.example/', 'https://another.example/remotes/erp/']]) {
+    const { o, create } = await azureFixture(t, shellBase, erpBase);
+    await assert.rejects(create, /Invalid inventory roots/);
+    await assert.rejects(() => platform.inspectPublicReleaseDraft(o), /Overlapping public bases/);
+  }
+  const { o, roots } = await azureFixture(t);
+  await assert.rejects(() => platform.inspectPublicReleaseDraft({ ...o, erpBaseUrl: azureErp.replace('sslip.io', 'SSLIP.IO') }), /Invalid Azure public base URLs/);
+  await mkdir(join(o.shellDir, 'nested'));
+  const nested = [{ ...roots[0], files: [] }, { ...roots[1], directory: join(o.shellDir, 'nested'), files: [] }];
+  await assert.rejects(() => createPublicInventory({ roots: nested, loaderSites: [], attestation: inventoryApi.publicAttestation }), /Invalid inventory roots/);
 });
 
 test('publisher creates inventory from explicit files of both build roots', async t => {

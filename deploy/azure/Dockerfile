@@ -8,6 +8,8 @@ COPY apps/mf-erp/package.json apps/mf-erp/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY apps/mf-erp/ ./
 RUN pnpm run build
+COPY scripts/erp-public-inventory.mjs /workspace/scripts/erp-public-inventory.mjs
+RUN node --input-type=module -e "import { publishOwnedOrtRuntime } from '/workspace/scripts/erp-public-inventory.mjs'; await publishOwnedOrtRuntime('apps/mf-erp/dist/dental-erp-mfe1/browser')"
 
 FROM toolchain AS shell-build
 WORKDIR /workspace/apps/shell
@@ -17,8 +19,11 @@ COPY apps/shell/ ./
 COPY packages/mfe-contract/ /workspace/packages/mfe-contract/
 RUN pnpm run build
 COPY --from=erp-build /workspace/apps/mf-erp/dist/dental-erp-mfe1/browser/ /workspace/artifacts/erp/
-COPY deploy/azure/write-platform-config.mjs /workspace/deploy/azure/write-platform-config.mjs
+COPY --from=erp-build /workspace/apps/mf-erp/node_modules/ /workspace/apps/mf-erp/node_modules/
+COPY scripts/platform-artifacts.mjs scripts/erp-public-inventory.mjs /workspace/scripts/
+COPY deploy/azure/write-platform-config.mjs deploy/azure/package-erp-release.mjs /workspace/deploy/azure/
 RUN node /workspace/deploy/azure/write-platform-config.mjs /workspace/artifacts/erp /workspace/apps/shell/dist/shell/browser
+RUN node /workspace/deploy/azure/package-erp-release.mjs /workspace/artifacts/erp /workspace/apps/shell/dist/shell/browser
 
 FROM nginx:1.28-alpine AS static
 EXPOSE 80

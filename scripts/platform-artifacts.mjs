@@ -6,7 +6,10 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { realpath, writeFile } from 'node:fs/promises';
 import { validateConfig } from '../apps/shell/src/runtime-config.mjs';
-import { validatePublicInventory, runtimeAdapter, reviewedLoaderContract, ownedOrtPublicAssetPaths } from './erp-public-inventory.mjs';
+import {
+  validatePublicInventory, runtimeAdapter, reviewedLoaderContract, ownedOrtPublicAssetPaths,
+  usesAzurePublicLayout, azurePublicOwner, publicBasesOverlap, publicDirectoriesOverlap,
+} from './erp-public-inventory.mjs';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 export const artifacts = {
@@ -45,6 +48,11 @@ export async function serve(directory, { prefix = '/', spa = false, override = (
 // Generates only public build output; it never fetches APIs or remote assets.
 export async function generatePublicRelease(options) { return collectPublicGraph(options, false); }
 
+export async function writePublicRelease(options, output) {
+  const result = await generatePublicRelease(options);
+  await writeFile(output, `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx' });
+}
+
 // Diagnostic only: it is neither an inventory nor an offline-ready release.
 export async function inspectPublicReleaseDraft(options) { return collectPublicGraph({ ...options, inventory: undefined }, true); }
 
@@ -63,6 +71,10 @@ async function collectPublicGraph({ shellDir, erpDir, shellBaseUrl, erpBaseUrl, 
   }
   const shellBase = base(shellBaseUrl), erpBase = base(erpBaseUrl);
   if (shellBase.href === erpBase.href) throw Error('Public bases must be distinct');
+  const azure = usesAzurePublicLayout(shellBase.href, erpBase.href);
+  if (azure && !usesAzurePublicLayout(shellBaseUrl, erpBaseUrl)) throw Error('Invalid Azure public base URLs');
+  if (!azure && publicBasesOverlap(shellBase.href, erpBase.href)) throw Error('Overlapping public bases');
+  if (azure && !draft && inventory === undefined) throw Error('Azure public release requires inventory');
   const publicBootConfig = validateConfig(config, shellBase.href);
   // The runtime validator permits queries for online use; a persisted public
   // snapshot must not retain query credentials or opaque operator data.
@@ -72,13 +84,12 @@ async function collectPublicGraph({ shellDir, erpDir, shellBaseUrl, erpBaseUrl, 
     }
   }
   const contexts = [
-    { base: shellBase, dir: await realpath(resolve(shellDir)), imports: new Map() },
-    { base: erpBase, dir: await realpath(resolve(erpDir)), imports: new Map() },
+    { root: 'shell', base: shellBase, dir: await realpath(resolve(shellDir)), imports: new Map() },
+    { root: 'erp', base: erpBase, dir: await realpath(resolve(erpDir)), imports: new Map() },
   ];
-  const inventoryState = inventory === undefined ? null : await validatePublicInventory(inventory, [
-    { root: 'shell', baseUrl: shellBase.href, directory: contexts[0].dir },
-    { root: 'erp', baseUrl: erpBase.href, directory: contexts[1].dir },
-  ]);
+  if (azure && publicDirectoriesOverlap(contexts.map(c => c.dir))) throw Error('Invalid inventory roots');
+  const inventoryState = inventory === undefined ? null : await validatePublicInventory(inventory, contexts.map(c => ({ root: c.root, baseUrl: c.base.href, directory: c.dir })));
+  const ownerOf = url => azure ? contexts.find(c => c.root === azurePublicOwner(url.href)) : contexts.find(c => url.href.startsWith(c.base.href));
   const assets = new Map(), queue = [], computedSites = [], issues = [];
   const bindingContracts = new Set(inventory?.loaderSites.map(site => site.adapter) ?? []);
   if (bindingContracts.has('owned-ort-wasm-paths-v1')) {
@@ -95,14 +106,15 @@ async function collectPublicGraph({ shellDir, erpDir, shellBaseUrl, erpBaseUrl, 
       parent = context.base.href;
     }
     const url = new URL(reference, parent);
-    const owner = contexts.find(c => url.href.startsWith(c.base.href));
+    const owner = ownerOf(url);
+    if (azure && owner && owner !== context) throw Error(`Cross-root Azure public reference in ${parent}`);
     if (!owner || url.username || url.password || url.search || url.hash || /(?:^|\/)(?:api|graphql|auth|token|private)(?:\/|$)/iu.test(url.pathname) || /(?:^|\/)platform-config\.json$/iu.test(url.pathname) || /\.map$/iu.test(url.pathname)) throw Error(`Forbidden public reference in ${parent}`);
     const relative = decodeURIComponent(url.pathname.slice(owner.base.pathname.length));
     if (!relative || relative.split('/').some(part => !part || part === '.' || part === '..')) throw Error(`Invalid asset path ${url.href}`);
     if (inventoryState && !inventoryState.declared.has(url.href)) throw Error('Undeclared inventory target');
     if (!assets.has(url.href)) { assets.set(url.href, null); queue.push({ url, owner, relative }); }
   }
-  if (inventoryState) for (const url of inventoryState.declared.keys()) enqueue(url, url, contexts[0]);
+  if (inventoryState) for (const url of inventoryState.declared.keys()) enqueue(url, url, azure ? ownerOf(new URL(url)) : contexts[0]);
   // Federation records are roots even when the host loads them dynamically.
   for (const context of contexts) {
     const entryUrl = new URL('remoteEntry.json', context.base).href;
@@ -351,8 +363,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       if (names.some(name => !values[name])) throw Error('Expected explicit public release inputs');
       const config = JSON.parse(await readFile(values['--config'], 'utf8'));
       const inventory = values['--inventory'] ? JSON.parse(await readFile(values['--inventory'], 'utf8')) : undefined;
-      const result = await generatePublicRelease({ shellDir: values['--shell-dir'], erpDir: values['--erp-dir'], shellBaseUrl: values['--shell-base-url'], erpBaseUrl: values['--erp-base-url'], config, inventory });
-      await writeFile(values['--output'], `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx' });
+      await writePublicRelease({ shellDir: values['--shell-dir'], erpDir: values['--erp-dir'], shellBaseUrl: values['--shell-base-url'], erpBaseUrl: values['--erp-base-url'], config, inventory }, values['--output']);
     }
   } catch (error) {
     console.error(`Public release generation failed: ${error.message}`);
